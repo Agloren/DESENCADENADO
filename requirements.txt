@@ -1,2 +1,7 @@
-streamlit
+streamlit>=1.37.0
 google-generativeai
+pillow
+pandas
+plotly
+gspread
+google-auth
