@@ -1,468 +1,1001 @@
 import os
 import re
+import json
+import zipfile
+import unicodedata
+from datetime import datetime, date
+import pandas as pd
+import plotly.graph_objects as go
+import plotly.express as px
 import streamlit as st
+import streamlit.components.v1 as components
 import google.generativeai as genai
+from PIL import Image
 
-# 1. Configuración de la página y Menú lateral (Tu ficha actual)
-st.set_page_config(page_title="Entrenador Calistenia - Desencadenado", page_icon="💪", layout="centered")
-st.sidebar.title("💪 Mi Ficha Actual")
+try:
+    import gspread
+    from google.oauth2.service_account import Credentials
+    TIENE_GSPREAD = True
+except Exception:
+    TIENE_GSPREAD = False
 
-sexo = st.sidebar.radio("Sexo (para criterios de test)", ["Hombre", "Mujer"], horizontal=True)
-semana = st.sidebar.number_input("Semana del Ciclo (1-11)", min_value=1, max_value=11, value=1)
-dia_semana = st.sidebar.selectbox("Día de entrenamiento de la semana", [1, 2, 3, 4])
-
-st.sidebar.markdown("### Mis Niveles Máximos (1 a 5)")
-nivel_flexiones = st.sidebar.selectbox("Nivel Flexiones", [1, 2, 3, 4, 5], index=0)
-nivel_verticales = st.sidebar.selectbox("Nivel Flexiones Verticales", [1, 2, 3, 4, 5], index=0)
-nivel_dominadas = st.sidebar.selectbox("Nivel Dominadas", [1, 2, 3, 4, 5], index=0)
-nivel_sentadillas = st.sidebar.selectbox("Nivel Sentadillas", [1, 2, 3, 4, 5], index=0)
-nivel_core = st.sidebar.selectbox("Nivel Core / Abdominales", [1, 2, 3, 4, 5], index=0)
-
-# Visor lateral de fotos (se activa si existe la carpeta 'fotos' en tu GitHub)
-if os.path.isdir("fotos"):
-    archivos_fotos = sorted([f for f in os.listdir("fotos") if f.lower().endswith((".png", ".jpg", ".jpeg", ".webp"))])
-    if archivos_fotos:
-        st.sidebar.markdown("---")
-        st.sidebar.subheader("📸 Guía Visual de Ejercicios")
-        foto_elegida = st.sidebar.selectbox("Ver imagen de ejercicio:", ["Selecciona una foto..."] + archivos_fotos)
-        if foto_elegida != "Selecciona una foto...":
-            st.sidebar.image(os.path.join("fotos", foto_elegida), caption=foto_elegida, use_container_width=True)
-
-if st.sidebar.button("🗑️ Limpiar historial del chat"):
-    st.session_state.mensajes = []
-    st.rerun()
-
-# Función para incrustar automáticamente en el chat cualquier foto que mencione la IA
-def mostrar_fotos_mencionadas(texto_respuesta):
-    if not os.path.isdir("fotos"):
-        return
-    patron = r"0[1-8]_[A-Za-z0-9_]+\.jpg"
-    fotos_encontradas = list(dict.fromkeys(re.findall(patron, texto_respuesta)))
-    for nombre_foto in fotos_encontradas:
-        ruta = os.path.join("fotos", nombre_foto)
-        if os.path.isfile(ruta):
-            st.image(ruta, caption=f"📸 {nombre_foto}", use_container_width=True)
-
-# 2. Configurar la IA de Gemini con la clave de seguridad
-genai.configure(api_key=st.secrets["GEMINI_API_KEY"])
-
-# 3. Instrucciones base (El libro completo + Catálogo exacto de las 99 fotos + Plan de 10 semanas)
-instrucciones = f"""
-Actúa como mi entrenador personal experto en calistenia del método "Desencadenado: tu cuerpo es tu gimnasio" de Fitness Revolucionario. Responde de forma directa, motivadora, clara y estructurada.
-
-REGLA CRÍTICA SOBRE LAS FOTOS Y GUÍA VISUAL:
-- NUNCA remitas al usuario "a mirar el libro" ni des respuestas vagas cuando pregunte por fotos o cómo se ve un ejercicio.
-- Tienes integrado aquí abajo el CATÁLOGO EXACTO DE LAS 99 FOTOS de la aplicación (ubicadas en la carpeta `fotos/`).
-- Siempre que el usuario pregunte qué foto corresponde a un ejercicio, nivel, variante o tabla (o cuando le expliques un ejercicio o rutina), DEBES escribir el nombre exacto del archivo `.jpg` correspondiente (por ejemplo: `01_Flexion_N3_Clasica.jpg`).
-- Al escribir el nombre exacto del archivo `.jpg` en tu respuesta, la aplicación web mostrará automáticamente esa fotografía en pantalla dentro del chat, y el usuario también podrá buscarla con ese mismo nombre en el desplegable lateral "📸 Guía Visual de Ejercicios".
-
-=========================================
-1. FILOSOFÍA Y CALENTAMIENTO OBLIGATORIO
-=========================================
-- Antes de entrenar SIEMPRE se calienta 5 minutos (nunca estirar en frío):
-  * 25 jumping jacks (Foto: `06_Completo_Jumping_Jacks.jpg`)
-  * 20 giros de cada brazo (10 hacia delante y 10 hacia atrás)
-  * 10 giros de cuello (5 en cada dirección)
-  * 30 segundos de salto de cuerda o correr en el sitio
-  * 25 jumping jacks + 5 burpees (Foto: `06_Completo_Burpees.jpg`) o 30 segundos de escaladores (Foto: `06_Completo_Escaladores.jpg`)
-- Al terminar la sesión SIEMPRE se estira en caliente (10-15 segundos por postura, sintiendo tensión pero nunca dolor).
-- Definición de "Nivel Máximo": el nivel más avanzado (de 1 a 5) que el usuario puede realizar con buena técnica pero sin lograr aún cumplir el requisito de repeticiones para avanzar al siguiente.
-
-=========================================
-2. LOS 5 EJERCICIOS TRONCALES, PROGRESIONES, VARIANTES Y SUS FOTOS EXACTAS
-=========================================
-(Requisitos de avance para Hombres = H / Mujeres = M)
-
-A) EMPUJAR - FLEXIONES (Pectorales, tríceps, deltoides, core):
-- Técnica: Cuerpo totalmente recto, abdominales tensos, codos cerca del cuerpo, bajar hasta pocos cm del apoyo, inspirar al bajar y espirar al subir.
-- Tabla resumen de niveles de Flexiones -> Foto: `01_Flexion_Tabla_Resumen_Niveles.jpg`
-- Nivel 1 (Manos elevadas sobre mesa a altura de la cadera) -> Foto: `01_Flexion_N1_Manos_Elevadas_Mesa.jpg` | Si no llega a 5-10 reps, empezar contra la pared hasta hacer 15-20 -> Foto: `01_Flexion_N1_Contra_Pared.jpg` | Avance: H: 30 reps / M: 20 reps.
-- Nivel 2 (De rodillas) -> Foto: `01_Flexion_N2_De_Rodillas.jpg` | Avance: H: 30 reps / M: 20 reps.
-- Nivel 3 (Flexión clásica sobre puntas de los pies) -> Foto: `01_Flexion_N3_Clasica.jpg` | Avance: H: 30 reps / M: 20 reps.
-- Nivel 4 (Pies elevados sobre silla a mitad del muslo) -> Foto: `01_Flexion_N4_Pies_Elevados.jpg` | Avance: H: 30 reps / M: 20 reps.
-- Nivel 5 (Con una mano, pies algo separados, una mano tras la espalda) -> Foto: `01_Flexion_N5_Con_Una_Mano.jpg` | Progresión del nivel 4 al 5 apoyando una mano sobre balón e ir alejándolo -> Foto: `01_Flexion_N5_Progresion_Con_Balon.jpg` | Meta élite: H: 10 reps por mano / M: 8 reps por mano.
-- Variantes de Flexión (nivel entre paréntesis) y su foto exacta:
-  * Flexiones con manos separadas 15-25 cm (3): usa como referencia `01_Flexion_N3_Clasica.jpg` abriendo más las manos.
-  * Flexiones con manos juntas o diamante (3-4) -> Foto: `01_Flexion_Var_Manos_Juntas_Diamante.jpg`
-  * Flexiones "T" rotando torso (3-4) -> Foto: `01_Flexion_Var_En_T.jpg`
-  * Flexiones sobre balón con 1 mano (3-4) -> Foto: `01_Flexion_Var_Sobre_Balon_1_Mano.jpg`
-  * Flexiones sobre balón con 2 manos (3-4) -> Foto: `01_Flexion_Var_Sobre_Balon_2_Manos.jpg`
-  * Flexiones sobre balón alternando explosivo (3-4) -> Foto: `01_Flexion_Var_Sobre_Balon_Alternando.jpg`
-  * Flexiones superman estirado (4-5) -> Foto: `01_Flexion_Var_Superman.jpg`
-  * Flexiones con palmada pliométrica (4) -> Foto: `01_Flexion_Var_Con_Palmada.jpg`
-  * Flexiones espartanas alternando mano adelantada en el aire (4-5) -> Foto: `01_Flexion_Var_Espartanas.jpg`
-  * Fondos en paralelas o Dips entre 2 sillas (3-4) -> Foto: `01_Flexion_Var_Fondos_Dips_2_Sillas.jpg`
-  * Fondos o Dips asistidos con piernas apoyadas en 3 sillas (3-4) -> Foto: `01_Flexion_Var_Fondos_Dips_Asistidos_3_Sillas.jpg`
-  * Flexiones profundas entre 3 sillas (3-4) -> Foto: `01_Flexion_Var_Profundas_3_Sillas.jpg`
-  * Extensiones de tríceps contra la pared (2-4) -> Foto: `01_Flexion_Var_Extension_Triceps_Pared.jpg`
-  * Extensiones de tríceps en barra baja o silla (2-4) -> Foto: `01_Flexion_Var_Extension_Triceps_Barra_Silla.jpg`
-
-B) EMPUJAR - FLEXIÓN VERTICAL (Deltoides, trapecios, tríceps, core):
-- Tabla resumen de niveles de Flexión Vertical -> Foto: `02_Vertical_Tabla_Resumen_Niveles.jpg`
-- Nivel 1 (Posición vertical sobre la cabeza con cojín a 15-20 cm de la pared formando triángulo) -> Foto: `02_Vertical_N1_Sobre_Cabeza.jpg` | Avance: H: 45 seg / M: 45 seg.
-- Nivel 2 (Posición vertical sobre las manos contra la pared subiendo con kick-up) -> Foto: `02_Vertical_N2_Sobre_Manos_Pino_Pared.jpg` | Variante subiendo escalando la pared de espaldas -> Foto: `02_Vertical_N2_Escalando_Pared.jpg` | Avance: H: 45 seg / M: 45 seg.
-- Nivel 3 (Semi-flexión vertical con pies en silla/mesa formando ángulo de 90º) -> Foto: `02_Vertical_N3_Semi_Flexion_Vertical_Silla.jpg` | Avance: H: 10 reps / M: 8 reps.
-- Nivel 4 (Flexión vertical contra la pared) -> Foto: `02_Vertical_N4_Flexion_Vertical_Pared.jpg` | Avance: H: 10 reps / M: 8 reps.
-- Nivel 5 (Flexión vertical profunda con manos sobre soportes/libros gruesos) -> Foto: `02_Vertical_N5_Flexion_Vertical_Profunda.jpg` | Meta élite: H: 10 reps / M: 8 reps.
-- Variantes de Flexión Vertical y su foto exacta:
-  * Flexión hindú en V (2-3) -> Foto: `02_Vertical_Var_Flexion_Hindu.jpg`
-  * Bombardero en picado o Dive Bomber (3-4) -> Foto: `02_Vertical_Var_Bombardero_Dive_Bomber.jpg`
-
-C) TIRAR - DOMINADAS (Dorsales, bíceps, braquiorradial, romboides, trapecios):
-- Tipos de agarre (Prono, Supino, Neutro y Mixto) -> Foto: `03_Dominada_Tipos_De_Agarre_Prono_Supino_Neutro_Mixto.jpg`
-- Tabla resumen de niveles de Dominadas -> Foto: `03_Dominada_Tabla_Resumen_Niveles.jpg`
-- Nivel 1 (Colgarse de la barra con hombros activos/tensos y colgarse flexionado con barbilla sobre la barra) -> Foto: `03_Dominada_N1_Colgarse_Activo_Y_Flexionado.jpg` | Avance: H: 45 seg estirado + 20 seg flexionado (30 seg descanso entre ambos) / M: 40 seg estirados + 15 seg flexionados.
-- Nivel 2 (Dominadas asistidas apoyando pies en una silla) -> Foto: `03_Dominada_N2_Asistida_Con_Silla.jpg` | Avance: H: 10 reps / M: 8 reps.
-- Nivel 3 (Dominada clásica sin balancear piernas) -> Foto: `03_Dominada_N3_Clasica.jpg` | Avance: H: 10 reps / M: 7 reps.
-- Nivel 4 (Dominadas con mano y media, agarrando la muñeca) -> Foto: `03_Dominada_N4_Mano_Y_Media.jpg` | Avance: H: 8 reps por mano / M: 5 reps por mano.
-- Nivel 5 (Dominadas con una mano) -> Foto: `03_Dominada_N5_Con_Una_Mano.jpg` | Progresiones del nivel 4 al 5 (banda elástica, toalla enrollada, lastre, reduciendo dedos, bajando mano por el brazo) -> Foto: `03_Dominada_N5_Progresiones_Banda_Toalla_Lastre_Dedos.jpg` | Meta élite: H: 3 reps por mano / M: 1 rep por mano.
-- Variantes de Dominada y su foto exacta:
-  * Dominada con manos juntas (3-4) -> Foto: `03_Dominada_Var_Manos_Juntas.jpg`
-  * Semi-dominada horizontal en pomos de puerta (2) -> Foto: `03_Dominada_Var_Semi_Dominada_Horizontal_Puerta.jpg`
-  * Dominada horizontal en barra baja o con palo de escoba entre 2 sillas (2-3) -> Foto: `03_Dominada_Var_Horizontal_Barra_Y_Escoba_Sillas.jpg`
-  * Dominada horizontal debajo de una mesa sólida o con pies elevados (2-3) -> Foto: `03_Dominada_Var_Horizontal_Bajo_Mesa_Y_Pies_Elevados.jpg`
-  * Dominada comando perpendicular a la barra (3-4) -> Foto: `03_Dominada_Var_Comando.jpg`
-  * Muscle-up (4-5) -> Foto: `03_Dominada_Var_Muscle_Up.jpg`
-
-D) PIERNAS - SENTADILLAS (Cuádriceps, glúteos, cadera):
-- Técnica: Talones siempre en el suelo, pies anchura de hombros abiertos 30º, espalda recta, cadera baja más que las rodillas, pausa de 1 seg abajo.
-- Tabla resumen de niveles de Sentadillas -> Foto: `04_Sentadilla_Tabla_Resumen_Niveles.jpg`
-- Nivel 1 (Sentadilla media con apoyo bajando hasta sentarse en silla/sofá) -> Foto: `04_Sentadilla_N1_Media_Con_Apoyo_Silla.jpg` | Avance: H: 30 reps / M: 30 reps.
-- Nivel 2 (Sentadilla completa profunda con apoyo en silla) -> Foto: `04_Sentadilla_N2_Completa_Con_Apoyo.jpg` | Avance: H: 30 reps / M: 30 reps.
-- Nivel 3 (Sentadilla tradicional profunda, frente a pared y libre) -> Foto: `04_Sentadilla_N3_Tradicional_Profunda.jpg` | Avance: H: 30 reps / M: 30 reps.
-- Nivel 4 (Sentadilla con una pierna asistida en silla o marco de puerta) -> Foto: `04_Sentadilla_N4_Una_Pierna_Asistida.jpg` | Avance: H: 15 reps por pierna / M: 10 reps por pierna.
-- Nivel 5 (Sentadilla con 1 pierna sin apoyo / Pistol squat y opción de contrapeso en manos) -> Foto: `04_Sentadilla_N5_Una_Pierna_Pistol_Squat.jpg` | Meta élite: H: 10 reps por pierna / M: 8 reps por pierna.
-- Variantes de Sentadillas y su foto exacta:
-  * Saltos sobre plataforma/silla/escalón (2-4) -> Foto: `04_Sentadilla_Var_Salto_Sobre_Plataforma.jpg`
-  * Sentadilla con salto pliométrica (3-4) -> Foto: `04_Sentadilla_Var_Sentadilla_Con_Salto.jpg`
-  * Rodilla a pecho saltando (2-3) -> Foto: `04_Sentadilla_Var_Rodilla_A_Pecho.jpg`
-  * Desplantes o zancadas sin peso y con bidones (2-3) -> Foto: `04_Sentadilla_Var_Desplantes_Zancadas.jpg`
-  * Desplantes laterales (2-3) -> Foto: `04_Sentadilla_Var_Desplantes_Laterales.jpg`
-  * Desplantes con salto (3-4) -> Foto: `04_Sentadilla_Var_Desplantes_Con_Salto.jpg`
-  * Elevaciones de talones / gemelos en escalón a 2 piernas y 1 pierna (2-3) -> Foto: `04_Sentadilla_Var_Elevaciones_De_Talones_Gemelos.jpg`
-  * Sentadilla búlgara con empeine en silla y opción de mochila lastrada (3-4) -> Foto: `04_Sentadilla_Var_Sentadilla_Bulgara.jpg`
-
-E) CORE - ABDOMINALES (Recto abdominal, oblicuos, transverso, serratos, lumbares):
-- Tabla resumen de niveles de Abdominales/Core -> Foto: `05_Core_Tabla_Resumen_Niveles.jpg`
-- Nivel 1 (Abdominales en silla, encogimientos sentado al borde) -> Foto: `05_Core_N1_Abdominales_En_Silla.jpg` | Avance: H: 30 reps / M: 30 reps.
-- Nivel 2 (Levantamiento de piernas en el suelo con piernas encogidas) -> Foto: `05_Core_N2_Levantamiento_Piernas_Suelo_Encogidas.jpg` | Avance: H: 30 reps / M: 30 reps.
-- Nivel 3 (Levantamiento de piernas en el suelo con piernas estiradas) -> Foto: `05_Core_N3_Levantamiento_Piernas_Suelo_Estiradas.jpg` | Avance: H: 25 reps / M: 25 reps.
-- Nivel 4 (Levantamiento de piernas colgado en barra con piernas encogidas) -> Foto: `05_Core_N4_Levantamiento_Piernas_Colgado_Encogidas.jpg` | Avance: H: 15 reps / M: 15 reps.
-- Nivel 5 (Levantamiento de piernas colgado en barra con piernas estiradas paralelas al suelo) -> Foto: `05_Core_N5_Levantamiento_Piernas_Colgado_Estiradas.jpg` | Meta élite: H: 10 reps / M: 10 reps.
-- Variantes de Core/Abdominales y su foto exacta:
-  * Plancha abdominal isométrica (2-3) -> Foto: `05_Core_Var_Plancha_Isometrica.jpg`
-  * Plancha lateral sobre codo o mano (3) -> Foto: `05_Core_Var_Plancha_Lateral.jpg`
-  * Plancha con flexión explosiva en V (3) -> Foto: `05_Core_Var_Plancha_Con_Flexion_En_V.jpg`
-  * Plancha lateral con flexión de cadera (3) -> Foto: `05_Core_Var_Plancha_Lateral_Con_Flexion.jpg`
-  * Levantamiento de caderas / puente de glúteo a 2 piernas y a 1 pierna (2-3) -> Foto: `05_Core_Var_Levantamiento_De_Caderas_1_Y_2_Piernas.jpg`
-  * Lumbares en el suelo (2-3) -> Foto: `05_Core_Var_Lumbares_En_Suelo.jpg`
-  * Abdominales en V (4-5) -> Foto: `05_Core_Var_Abdominales_En_V.jpg`
-  * Flexión S&M / Bird-dog a 4 apoyos sobre rodilla o punta del pie (3-4) -> Foto: `05_Core_Var_Flexion_SM_Bird_Dog.jpg`
-  * Bicicleta abdominal (4) -> Foto: `05_Core_Var_Bicicleta.jpg`
-  * Pies a manos colgado en barra (5) -> Foto: `05_Core_Var_Pies_A_Manos_Barra.jpg`
-  * Bandera / Dragon flag (5) -> Foto: `05_Core_Var_Bandera_Dragon_Flag.jpg`
-  * Rueda de abdominales de rodillas y de pie (4-5) -> Foto: `05_Core_Var_Rueda_Abdominal.jpg`
-
-F) CUERPO COMPLETO Y CARDIO (CON SUS FOTOS EXACTAS):
-- Burpees (3) -> Foto: `06_Completo_Burpees.jpg`
-- Escaladores (2-3) -> Foto: `06_Completo_Escaladores.jpg`
-- Escaladores inversos boca arriba (3-4) -> Foto: `06_Completo_Escaladores_Inversos.jpg`
-- Jumping Jacks (2) -> Foto: `06_Completo_Jumping_Jacks.jpg`
-- Flexión a Plancha (2-3) -> Foto: `06_Completo_Flexion_A_Plancha.jpg`
-- Levantamiento con impulso sin apoyar manos (3-4) -> Foto: `06_Completo_Levantamiento_Con_Impulso.jpg`
-- Levantamientos de rodillas corriendo en el sitio (2-3) -> Foto: `06_Completo_Levantamientos_De_Rodillas.jpg`
-- Pino puente (4-5) -> Foto: `06_Completo_Pino_Puente.jpg`
-- Esprintar en días libres -> Foto: `06_Completo_Esprintar.jpg`
-
-=========================================
-3. PLAN DE ENTRENAMIENTO DE 10 SEMANAS (DETALLE EXACTO POR DÍA Y TABLAS)
-=========================================
-- Tabla general del Test Inicial (requisitos de los 5 ejercicios) -> Foto: `08_Tabla_Test_Inicial_Requisitos_Avance.jpg`
-
---- SEMANAS 1 Y 2: RESISTENCIA Y MASA MUSCULAR ---
-* Foto de la tabla original Semanas 1 y 2: `08_Tabla_Semanas_1_y_2_Resistencia_Masa.jpg`
-* Regla de Nivel: Usar "Nivel Máximo - 1" (salvo que en la pirámide superes las 20 repeticiones en la cima, en cuyo caso usas tu "Nivel Máximo").
-* Regla de Pirámides (Días 1 y 2): 7 minutos por ejercicio, con 1 minuto de descanso entre pirámides. Subes de 1 en 1 (1, 2, 3... hasta tu tope sin llegar al fallo y bajas de 1 en 1 hasta 1; si sobra tiempo dentro de los 7 min, vuelves a empezar). El descanso entre series dentro de la pirámide es igual al tiempo que tardaste en hacer las repeticiones. En ejercicios unilaterales haces ambos lados antes de descansar. Si estás en Nivel 1 de dominadas: pirámide colgado de 5 en 5 segundos (5s, 10s, 15s...).
-* Regla de Supersets (Días 3 y 4): Hacer 8-12 reps del primer ejercicio e inmediatamente 8-12 reps del segundo sin descanso. Descansar 1 minuto entre supersets. Si estás en Nivel 1 de dominadas: aguantar colgado máximo tiempo estirado + máximo tiempo flexionado y pasar al segundo ejercicio.
-* Rutinas Semanas 1 y 2:
-  - DÍA 1 (Tirar/Empujar - Pirámides de 7 min por ejercicio):
-    1) Pirámide de Flexiones
-    2) Pirámide de Dominadas (puedes alternar agarre prono, supino y neutro)
-    3) Pirámide de Flexiones hindús (`02_Vertical_Var_Flexion_Hindu.jpg`)
-    4) Pirámide de Semi-dominada horizontal (`03_Dominada_Var_Semi_Dominada_Horizontal_Puerta.jpg`)
-    [Ejercicio Extra opcional]: Pirámide de Dips / Fondos en paralelas (`01_Flexion_Var_Fondos_Dips_2_Sillas.jpg` o `01_Flexion_Var_Fondos_Dips_Asistidos_3_Sillas.jpg`)
-  - DÍA 2 (Piernas/Core - Pirámides de 7 min por ejercicio):
-    1) Pirámide de Desplantes (`04_Sentadilla_Var_Desplantes_Zancadas.jpg`, 1 rep por pierna antes de descansar)
-    2) Pirámide de Abdominales
-    3) Pirámide de Sentadillas
-    4) Pirámide de Levantamiento de caderas (`05_Core_Var_Levantamiento_De_Caderas_1_Y_2_Piernas.jpg`)
-    [Ejercicio Extra opcional]: Pirámide de Sentadilla búlgara (`04_Sentadilla_Var_Sentadilla_Bulgara.jpg`, ambas piernas en cada escalón)
-  - DÍA 3 (Tirar/Empujar - Supersets, 8-12 reps por ejercicio, 1 min descanso entre supersets):
-    1) 2 Supersets de: Flexiones / Dominadas
-    2) 2 Supersets de: Flexiones en "T" (`01_Flexion_Var_En_T.jpg`) / Dominadas horizontales (`03_Dominada_Var_Horizontal_Barra_Y_Escoba_Sillas.jpg`)
-    3) 2 Supersets de: Flexiones hindús (`02_Vertical_Var_Flexion_Hindu.jpg`) / Dominadas con agarre supino
-    4) 2 Supersets de: Flexiones verticales / Dominada comando (`03_Dominada_Var_Comando.jpg`)
-    [Ejercicio Extra opcional]: 1 Superset de: Flexión con manos juntas (`01_Flexion_Var_Manos_Juntas_Diamante.jpg`) / Dominada manos juntas (`03_Dominada_Var_Manos_Juntas.jpg`)
-  - DÍA 4 (Piernas/Core - Supersets, 8-12 reps por ejercicio, 1 min descanso entre supersets):
-    1) 2 Supersets de: Desplantes laterales (`04_Sentadilla_Var_Desplantes_Laterales.jpg`) / Abdominales
-    2) 2 Supersets de: Sentadillas / Lumbares (`05_Core_Var_Lumbares_En_Suelo.jpg`)
-    3) 2 Supersets de: Elevaciones de talones (`04_Sentadilla_Var_Elevaciones_De_Talones_Gemelos.jpg`) / Flexión S&M (`05_Core_Var_Flexion_SM_Bird_Dog.jpg`)
-    4) Plancha lateral (`05_Core_Var_Plancha_Lateral.jpg`, 2 veces por cada lado, 1 minuto)
-    [Ejercicio Extra opcional]: 1 Superset de: Bicicleta (`05_Core_Var_Bicicleta.jpg`, 8-12 por lado) / Rodilla a pecho (`04_Sentadilla_Var_Rodilla_A_Pecho.jpg`)
-
---- SEMANAS 3 Y 4: FUERZA ---
-* Foto de la tabla original Semanas 3 y 4: `08_Tabla_Semanas_3_y_4_Fuerza.jpg`
-* Regla de Nivel: Usar "Nivel Máximo + 1" siempre que puedas hacer al menos 3-4 repeticiones con buena técnica; si no, usa tu "Nivel Máximo". Si superas 8-10 reps fácilmente, añade peso (mochila/bidones) o pasa al nivel siguiente.
-* Regla de Ejecución y Descanso: Cadencia controlada (2 seg subida concéntrica y 2 seg bajada excéntrica). Descansar 1 minuto entre tandas y 2 minutos entre ejercicios. Al terminar la Semana 4, hacer Test de Nivel en un día libre.
-* Rutinas Semanas 3 y 4:
-  - DÍA 1 (Empujar):
-    1) Flexiones: 3 tandas de 5-8 repeticiones (por mano si estás en nivel 5)
-    2) Flexiones verticales: 3 tandas de 5-8 repeticiones (si estás en nivel 1 o 2, aguantar máximo tiempo posible)
-    3) Flexiones con manos juntas / diamante (`01_Flexion_Var_Manos_Juntas_Diamante.jpg`): 3 tandas de 8-10 repeticiones
-    4) Dips / Fondos (`01_Flexion_Var_Fondos_Dips_2_Sillas.jpg`): 3 tandas de 8-10 repeticiones (o extensiones de tríceps en pared `01_Flexion_Var_Extension_Triceps_Pared.jpg` si no puedes hacer Dips)
-    [Ejercicio Extra opcional]: Flexiones con balón (`01_Flexion_Var_Sobre_Balon_1_Mano.jpg`), 2 tandas de 8-10 repeticiones por lado
-  - DÍA 2 (Piernas):
-    1) Sentadillas: 3 tandas de 5-8 repeticiones (por pierna para niveles 4 y 5)
-    2) Elevaciones de talones (`04_Sentadilla_Var_Elevaciones_De_Talones_Gemelos.jpg`): 3 tandas de 8-10 repeticiones por pierna
-    3) Sentadillas Búlgaras con peso (`04_Sentadilla_Var_Sentadilla_Bulgara.jpg`): 3 tandas de 5-8 repeticiones por pierna
-    4) Desplantes con peso (`04_Sentadilla_Var_Desplantes_Zancadas.jpg`): 3 tandas de 5-8 repeticiones por pierna
-    [Ejercicio Extra opcional]: Levantamiento de caderas con 1 pierna (`05_Core_Var_Levantamiento_De_Caderas_1_Y_2_Piernas.jpg`), 2 tandas de 8-10 repeticiones
-  - DÍA 3 (Tirar):
-    1) Dominadas: 3 tandas de 5-8 repeticiones
-    2) Dominada Horizontal con pies elevados (`03_Dominada_Var_Horizontal_Bajo_Mesa_Y_Pies_Elevados.jpg`): 3 tandas de 5-8 repeticiones
-    3) Dominadas con agarre supino (`03_Dominada_Tipos_De_Agarre_Prono_Supino_Neutro_Mixto.jpg`): 3 tandas de 5-8 repeticiones
-    4) Semi-Dominada Horizontal con 1 mano (`03_Dominada_Var_Semi_Dominada_Horizontal_Puerta.jpg`): 3 tandas de 5-8 repeticiones con cada mano
-    [Ejercicio Extra opcional]: Dominada con manos juntas (`03_Dominada_Var_Manos_Juntas.jpg`), 2 tandas de 5-8 repeticiones
-  - DÍA 4 (Core):
-    1) Abdominales: 3 tandas de 8-10 repeticiones
-    2) Abdominales en V (`05_Core_Var_Abdominales_En_V.jpg`): 3 tandas de 8-10 repeticiones
-    3) Bicicletas (`05_Core_Var_Bicicleta.jpg`): 3 tandas de 10-15 repeticiones por pierna
-    4) Flexiones superman (`01_Flexion_Var_Superman.jpg`): 3 tandas de 5-8 repeticiones
-    [Ejercicio Extra opcional]: Lumbares (`05_Core_Var_Lumbares_En_Suelo.jpg`), 2 tandas de 8-10 repeticiones
-
---- SEMANAS 5 Y 6: POTENCIA ---
-* Foto de la tabla original Semanas 5 y 6: `08_Tabla_Semanas_5_y_6_Potencia.jpg`
-* Regla de Nivel: Usar "Nivel Máximo" (o "Nivel Máximo - 1" si no puedes hacerlo de forma explosiva).
-* Regla de Ejecución y Descanso: Fase concéntrica a MÁXIMA velocidad/explosividad, aguantar 2 segundos al final y bajar lentamente en la fase excéntrica. Descansar 1 minuto entre tandas y 2 minutos entre ejercicios.
-* Rutinas Semanas 5 y 6:
-  - DÍA 1 (Empujar):
-    1) Flexiones con palmada (`01_Flexion_Var_Con_Palmada.jpg`): 3 tandas de 8-10 repeticiones
-    2) Bombardero en picado (`02_Vertical_Var_Bombardero_Dive_Bomber.jpg`): 3 tandas de 8-10 repeticiones
-    3) Extensiones de tríceps (`01_Flexion_Var_Extension_Triceps_Barra_Silla.jpg`): 3 tandas de 8-10 repeticiones
-    4) Flexiones espartanas (`01_Flexion_Var_Espartanas.jpg`): 3 tandas de 8-10 repeticiones
-    [Ejercicio Extra opcional]: Flexiones "T" (`01_Flexion_Var_En_T.jpg`), 2 tandas de 8-10 repeticiones
-  - DÍA 2 (Piernas):
-    1) Desplantes con salto (`04_Sentadilla_Var_Desplantes_Con_Salto.jpg`): 3 tandas de 8-10 repeticiones por pierna (16-20 saltos en total)
-    2) Rodillas a pecho (`04_Sentadilla_Var_Rodilla_A_Pecho.jpg`): 3 tandas de 8-10 repeticiones
-    3) Salto sobre plataforma (`04_Sentadilla_Var_Salto_Sobre_Plataforma.jpg`): 3 tandas de 8-10 repeticiones
-    4) Sentadilla con salto (`04_Sentadilla_Var_Sentadilla_Con_Salto.jpg`): 3 tandas de 5-8 repeticiones
-    [Ejercicio Extra opcional]: Desplantes laterales (`04_Sentadilla_Var_Desplantes_Laterales.jpg`), 2 tandas de 5-8 repeticiones por lado
-  - DÍA 3 (Tirar):
-    1) Dominadas explosivas: 3 tandas de 5-8 repeticiones
-    2) Dominadas horizontales (`03_Dominada_Var_Horizontal_Barra_Y_Escoba_Sillas.jpg`): 3 tandas de 8-10 repeticiones
-    3) Dominadas con agarre supino: 3 tandas de 5-8 repeticiones
-    4) Semi-dominadas horizontales (`03_Dominada_Var_Semi_Dominada_Horizontal_Puerta.jpg`): 3 tandas de 8-10 repeticiones
-    [Ejercicio Extra opcional]: Dominada comando (`03_Dominada_Var_Comando.jpg`), 2 tandas de 5-8 repeticiones
-  - DÍA 4 (Core):
-    1) Abdominales: 3 tandas de 8-10 repeticiones
-    2) Levantamiento de caderas con 1 pierna (`05_Core_Var_Levantamiento_De_Caderas_1_Y_2_Piernas.jpg`): 3 tandas de 8-10 repeticiones
-    3) Plancha con flexión explosiva a V (`05_Core_Var_Plancha_Con_Flexion_En_V.jpg`): 3 tandas de 15-20 repeticiones
-    4) Plancha lateral con flexión (`05_Core_Var_Plancha_Lateral_Con_Flexion.jpg`): 2 tandas de 15-20 repeticiones por lado
-    [Ejercicio Extra opcional]: Lumbares (`05_Core_Var_Lumbares_En_Suelo.jpg`), 3 tandas de 8-10 repeticiones
-
---- SEMANA 7: ACONDICIONAMIENTO GLOBAL (FUERZA + POTENCIA EN NIVEL MÁXIMO) ---
-* Foto de la tabla original Semana 7: `08_Tabla_Semana_7_Acondicionamiento.jpg`
-* Rutinas Semana 7 (Descanso: 1 min entre tandas, 2 min entre ejercicios):
-  - DÍA 1:
-    1) Flexiones sobre balón (`01_Flexion_Var_Sobre_Balon_1_Mano.jpg`): 3 tandas de 8-10 repeticiones por brazo
-    2) Flexiones profundas entre 3 sillas (`01_Flexion_Var_Profundas_3_Sillas.jpg`): 3 tandas de 5-8 repeticiones
-    3) Flexión vertical: 3 tandas de 5-8 repeticiones
-    4) Dips (`01_Flexion_Var_Fondos_Dips_2_Sillas.jpg`): 3 tandas de 8-10 repeticiones
-    [Ejercicio Extra opcional]: Flexiones con ambos brazos sobre balón (`01_Flexion_Var_Sobre_Balon_2_Manos.jpg`), 2 tandas de 8-10 repeticiones
-  - DÍA 2:
-    1) Saltos sobre plataforma (`04_Sentadilla_Var_Salto_Sobre_Plataforma.jpg`): 3 tandas de 8-10 repeticiones
-    2) Desplantes con salto (`04_Sentadilla_Var_Desplantes_Con_Salto.jpg`): 3 tandas de 8-10 repeticiones
-    3) Sentadilla con salto (`04_Sentadilla_Var_Sentadilla_Con_Salto.jpg`): 3 tandas de 8-10 repeticiones
-    4) Levantamiento con impulso (`06_Completo_Levantamiento_Con_Impulso.jpg`): 3 tandas de 8-10 repeticiones
-    [Ejercicio Extra opcional]: Elevación de talones (`04_Sentadilla_Var_Elevaciones_De_Talones_Gemelos.jpg`), 2 tandas de 8-10 repeticiones por pierna
-  - DÍA 3:
-    1) Dominadas: 2 tandas de 8-10 repeticiones
-    2) Dominada horizontal (`03_Dominada_Var_Horizontal_Barra_Y_Escoba_Sillas.jpg`): 3 tandas de 8-10 repeticiones
-    3) Dominadas con manos juntas (`03_Dominada_Var_Manos_Juntas.jpg`): 2 tandas de 8-10 repeticiones
-    4) Lumbares (`05_Core_Var_Lumbares_En_Suelo.jpg`): 3 tandas de 8-10 repeticiones
-    [Ejercicio Extra opcional]: Flexión S&M (`05_Core_Var_Flexion_SM_Bird_Dog.jpg`), 2 tandas de 8-10 repeticiones
-  - DÍA 4:
-    1) Flexión sobre balón intercambiando brazos (`01_Flexion_Var_Sobre_Balon_Alternando.jpg`): 2 tandas de 8-10 repeticiones por brazo
-    2) Flexión espartana (`01_Flexion_Var_Espartanas.jpg`): 3 tandas de 8-10 repeticiones
-    3) Extensión de tríceps (`01_Flexion_Var_Extension_Triceps_Barra_Silla.jpg`): 3 tandas de 8-10 repeticiones
-    4) Flexión hindú (`02_Vertical_Var_Flexion_Hindu.jpg`): 3 tandas de 8-10 repeticiones
-    [Ejercicio Extra opcional]: Flexiones "T" (`01_Flexion_Var_En_T.jpg`), 2 tandas de 8-10 repeticiones
-
---- SEMANA 8: ACONDICIONAMIENTO GLOBAL (FUERZA + POTENCIA EN NIVEL MÁXIMO) ---
-* Foto de la tabla original Semana 8: `08_Tabla_Semana_8_Acondicionamiento.jpg`
-* Nota: Al finalizar la Semana 8, hacer nuevo Test de Nivel en un día libre.
-* Rutinas Semana 8:
-  - DÍA 1:
-    1) Sentadilla: 3 tandas de 8-10 repeticiones
-    2) Desplantes (`04_Sentadilla_Var_Desplantes_Zancadas.jpg`): 3 tandas de 5-8 repeticiones
-    3) Desplantes laterales (`04_Sentadilla_Var_Desplantes_Laterales.jpg`): 3 tandas de 5-8 repeticiones por cada lado
-    4) Elevación de talones (`04_Sentadilla_Var_Elevaciones_De_Talones_Gemelos.jpg`): 3 tandas de 8-10 repeticiones por pierna
-    [Ejercicio Extra opcional]: Sentadilla búlgara (`04_Sentadilla_Var_Sentadilla_Bulgara.jpg`), 3 tandas de 8-10 repeticiones por pierna
-  - DÍA 2:
-    1) Dominada: 3 tandas de 8-10 repeticiones
-    2) Dominada horizontal (`03_Dominada_Var_Horizontal_Barra_Y_Escoba_Sillas.jpg`): 3 tandas de 8-10 repeticiones
-    3) Dominada manos juntas (`03_Dominada_Var_Manos_Juntas.jpg`): 3 tandas de 8-10 repeticiones
-    4) Dominada comando (`03_Dominada_Var_Comando.jpg`): 3 tandas de 8-10 repeticiones
-    [Ejercicio Extra opcional]: Flexión vertical, 2 tandas de 8-10 repeticiones
-  - DÍA 3:
-    1) Abdominales: 3 tandas de 8-10 repeticiones
-    2) Plancha (`05_Core_Var_Plancha_Isometrica.jpg`): 2 tandas de 1 minuto
-    3) Lumbares (`05_Core_Var_Lumbares_En_Suelo.jpg`): 3 tandas de 8-10 repeticiones
-    4) Levantamiento de cadera con una pierna (`05_Core_Var_Levantamiento_De_Caderas_1_Y_2_Piernas.jpg`): 3 tandas de 8-10 repeticiones por pierna
-    [Ejercicio Extra opcional]: Plancha lateral (`05_Core_Var_Plancha_Lateral.jpg`), 2 tandas de 1 minuto por cada lado
-  - DÍA 4:
-    1) Flexión con palmada (`01_Flexion_Var_Con_Palmada.jpg`): 3 tandas de 8-10 repeticiones
-    2) Flexión vertical: 3 tandas de 5-8 repeticiones
-    3) Sentadilla con salto (`04_Sentadilla_Var_Sentadilla_Con_Salto.jpg`): 3 tandas de 8-10 repeticiones
-    4) Rodilla a pecho (`04_Sentadilla_Var_Rodilla_A_Pecho.jpg`): 3 tandas de 8-10 repeticiones
-    [Ejercicio Extra opcional]: Flexión espartana (`01_Flexion_Var_Espartanas.jpg`), 2 tandas de 8-10 repeticiones
-
---- SEMANA 9: ACONDICIONAMIENTO GLOBAL (ALTA DENSIDAD, TABATA Y MRP) ---
-* Foto de la tabla original Semana 9: `08_Tabla_Semana_9_Tabata_MRP.jpg`
-* Reglas: Minimizar descansos (30 seg entre tandas, máximo 1 min entre ejercicios). "mrp" = máximas repeticiones posibles (o máximo tiempo posible "mtp" en isométricos). Tabata = 8 intervalos de 20 seg de trabajo + 10 seg de descanso (4 min en total). Si no hay cuerda, hacer el mismo número de levantamientos de rodillas (`06_Completo_Levantamientos_De_Rodillas.jpg`).
-* Rutinas Semana 9:
-  - DÍA 1:
-    1) 2 Supersets de: Flexión en nivel máximo (mrp) / Dominada en nivel máximo (mrp)
-    2) Sentadillas en nivel máximo: 2 tandas de mrp
-    3) Tabata de Flexiones Verticales en nivel máximo - 1 (8x 20s trabajo / 10s descanso)
-    4) Levantamiento con impulso (`06_Completo_Levantamiento_Con_Impulso.jpg`): 2 tandas de 10 repeticiones
-  - DÍA 2:
-    1) Bombardero en picado (`02_Vertical_Var_Bombardero_Dive_Bomber.jpg`): 3 tandas de mrp
-    2) Dominada horizontal (`03_Dominada_Var_Horizontal_Barra_Y_Escoba_Sillas.jpg`): 3 tandas de mrp
-    3) Desplantes laterales (`04_Sentadilla_Var_Desplantes_Laterales.jpg`): 3 tandas de mrp
-    4) Salto de cuerda: 2 tandas de 100 saltos (o 100 levantamientos de rodilla `06_Completo_Levantamientos_De_Rodillas.jpg`)
-  - DÍA 3:
-    1) Abdominales en nivel máximo: 3 tandas de mrp
-    2) Lumbares (`05_Core_Var_Lumbares_En_Suelo.jpg`): 3 tandas de mrp
-    3) Abdominales en "V" (`05_Core_Var_Abdominales_En_V.jpg`): 3 tandas de mrp
-    4) Burpees (`06_Completo_Burpees.jpg`): 2 tandas de mrp
-  - DÍA 4:
-    1) Levantamiento de caderas (`05_Core_Var_Levantamiento_De_Caderas_1_Y_2_Piernas.jpg`): 2 tandas de mrp
-    2) Sentadillas en nivel máximo: 2 tandas de mrp
-    3) 2 Supersets de: 10 escaladores (`06_Completo_Escaladores.jpg`) / 10 escaladores inversos (`06_Completo_Escaladores_Inversos.jpg`)
-    4) Salto de cuerda: 2 tandas de 100 saltos (o 100 levantamientos de rodilla `06_Completo_Levantamientos_De_Rodillas.jpg`)
-
---- SEMANA 10: ENTRENAMIENTO POR INTERVALOS DE ALTA INTENSIDAD (HIIT) ---
-* Foto de la tabla original Semana 10: `08_Tabla_Semana_10_HIIT.jpg`
-* Reglas: Hacer todos los ejercicios de la lista seguidos SIN descanso a la máxima velocidad posible manteniendo buena técnica. Descansar solo 1 minuto al terminar la ronda y repetir para completar las 2 rondas (anotar tiempo total).
-* Rutinas Semana 10:
-  - DÍA 1 (2 rondas por tiempo, 1 min descanso entre rondas):
-    * 50 jumping jacks (`06_Completo_Jumping_Jacks.jpg`)
-    * 20 flexiones en nivel máximo
-    * 20 desplantes (`04_Sentadilla_Var_Desplantes_Zancadas.jpg`, 10 con cada pierna)
-    * 10 Burpees (`06_Completo_Burpees.jpg`)
-    * 1 minuto de Plancha (`05_Core_Var_Plancha_Isometrica.jpg`)
-    * 50 Levantamientos de rodillas (`06_Completo_Levantamientos_De_Rodillas.jpg`, 25 con cada pierna)
-  - DÍA 2 (2 rondas por tiempo, 1 min descanso entre rondas):
-    * 20 flexiones a plancha (`06_Completo_Flexion_A_Plancha.jpg`)
-    * 20 desplantes laterales (`04_Sentadilla_Var_Desplantes_Laterales.jpg`, 10 a cada lado)
-    * 20 escaladores (`06_Completo_Escaladores.jpg`)
-    * 10 Burpees (`06_Completo_Burpees.jpg`)
-    * 45 segundos de plancha lateral en cada lado (`05_Core_Var_Plancha_Lateral.jpg`)
-    * 50 Levantamientos de rodillas (`06_Completo_Levantamientos_De_Rodillas.jpg`, 25 con cada pierna)
-  - DÍA 3 (2 rondas por tiempo, 1 min descanso entre rondas):
-    * 50 jumping jacks (`06_Completo_Jumping_Jacks.jpg`)
-    * 15 levantamientos con impulso (`06_Completo_Levantamiento_Con_Impulso.jpg`)
-    * 20 escaladores inversos (`06_Completo_Escaladores_Inversos.jpg`)
-    * 10 abdominales en nivel máximo
-    * 10 dominadas en nivel máximo
-    * 100 saltos de cuerda (o 100 levantamientos de rodillas `06_Completo_Levantamientos_De_Rodillas.jpg`)
-  - DÍA 4 (6 rondas de intervalos):
-    * Opción exterior: 10 flexiones en nivel máximo + Esprinta 20 segundos (`06_Completo_Esprintar.jpg`) + Descansa 20 segundos (repetir 6 rondas).
-    * Opción en casa: 10 flexiones en nivel máximo + Salta cuerda 30 segundos lo más rápido posible + Descansa 20 segundos (repetir 6 rondas).
-
---- SEMANA 11: DESCANSO ACTIVO ---
-* Felicitar por completar las 10 semanas. No hacer entrenamientos intensos: dedicar la semana a descanso activo (caminatas, sesiones de flexibilidad/movilidad, sueño de 7-8h) para consolidar ganancias antes de iniciar un nuevo ciclo.
-
-=========================================
-4. WODs DE CROSSFIT, HANDSTAND (CON FOTOS) Y NUTRICIÓN
-=========================================
-- WODs de CrossFit corporales (opcionales para sustituir días en semanas 9 y 10):
-  * WOD 1 (AMRAP 15 min): Máximas rondas en 15 min de 5 flexiones (N3) + 10 saltos plataforma (60cm H / 50cm M) + 15 sentadillas (N3).
-  * WOD 2 (Por tiempo): Saltos plataforma (35-30-25-20-15-10-5) alternados con Flexiones verticales N4 (2-4-6-8-10-12-14). Versión reducida: empezar en 25 saltos / 6 flexiones verticales.
-  * WOD 3 (3 rondas por tiempo, 2 min descanso entre rondas): 20 dominadas (N3) + 20 flexiones (N3) + 20 sentadillas (N3) + 40 escaladores (20/pierna) + 100 saltos cuerda (Versión reducida: mitad de repeticiones).
-  * WOD 4 (5 rondas, 1 min descanso entre rondas): 1 min dominadas + 1 min flexiones + 1 min burpees sin descanso entre ellos (Versión reducida: 4 rondas de 45 seg).
-  * WOD 5 (2 rondas por tiempo): 100 saltos cuerda + 40 sentadillas + 30 abdominales (nivel máx) + 20 flexiones + 10 dominadas (Versión reducida: 75 / 30 / 20 / 15 / 8).
-  * WOD 6 (3 rondas por tiempo): 40 desplantes + 40 sentadillas (N3) + 40 flexiones (nivel máx) (Versión reducida: 20 / 20 / 20).
-- Tutorial Handstand (Pino libre) y sus fotos exactas:
-  * Preparación (Movilidad de muñecas, apertura de hombros en silla, dislocamientos con palo/banda y extensión torácica en foam roller) -> Foto: `07_Handstand_Movilidad_Munecas_Hombros_Toracica.jpg`
-  * Nivel 1: Cuerpo rígido (45 seg inclinado) y Hollow rock (30 seg meciéndose con lumbar pegado al suelo) -> Foto: `07_Handstand_N1_Cuerpo_Rigido_Y_Hollow_Rock.jpg`
-  * Nivel 2: Handstand contra pared (45 seg practicando kick-up) -> Foto: `07_Handstand_N2_Contra_Pared_Y_Kick_Up.jpg`
-  * Nivel 3: La rana / Crow pose y Frog stand (aguantar 30 seg equilibrando con los dedos) -> Foto: `07_Handstand_N3_La_Rana_Crow_Y_Frog_Stand.jpg`
-  * Nivel 4: De rana a Headstand (subir piernas controlando core) -> Foto: `07_Handstand_N4_De_Rana_A_Headstand.jpg`
-  * Nivel 5: Handstand libre y aprendizaje del escape lateral -> Foto: `07_Handstand_N5_Pino_Libre_Y_Escape.jpg`
-- Nutrición base:
-  * El 70-80% de los resultados visuales depende de la dieta. Basar en comida real no procesada; eliminar azúcar, harinas refinadas, refrescos, zumos y aceites vegetales refinados/trans.
-  * Proporción orientativa para perder grasa: 25% Proteínas (mínimo 1 a 1.5 g por kg de peso corporal en carne, pescado, huevos), 40% Grasas saludables (aguacate, aceite de oliva, frutos secos, pescado azul, huevos) y 35% Carbohidratos (verduras libres en todas las comidas, 1-2 piezas de fruta entera al día, concentrar carbohidratos densos alrededor del entrenamiento).
-
-=========================================
-5. FICHA ACTUAL DEL USUARIO (EN TIEMPO REAL):
-=========================================
-- Sexo: {sexo}
-- Semana Actual del ciclo: Semana {semana}
-- Día de entrenamiento seleccionado: Día {dia_semana}
-- Nivel Máximo en Flexiones: Nivel {nivel_flexiones} (Foto de su nivel: `01_Flexion_N{nivel_flexiones}_...`)
-- Nivel Máximo en Flexiones Verticales: Nivel {nivel_verticales} (Foto de su nivel: `02_Vertical_N{nivel_verticales}_...`)
-- Nivel Máximo en Dominadas: Nivel {nivel_dominadas} (Foto de su nivel: `03_Dominada_N{nivel_dominadas}_...`)
-- Nivel Máximo en Sentadillas: Nivel {nivel_sentadillas} (Foto de su nivel: `04_Sentadilla_N{nivel_sentadillas}_...`)
-- Nivel Máximo en Core/Abdominales: Nivel {nivel_core} (Foto de su nivel: `05_Core_N{nivel_core}_...`)
-
-INSTRUCCIÓN DIRECTA AL RESPONDER:
-1. Cuando el usuario pregunte qué le toca entrenar hoy, dale directamente la sesión exacta de la Semana {semana} - Día {dia_semana}, indicándole primero el calentamiento rápido de 5 min y después cada ejercicio traducido a su nivel exacto de trabajo según la regla de la Semana {semana}, incluyendo entre paréntesis el nombre exacto del archivo `.jpg` de cada ejercicio para que la web muestre las fotos automáticamente en el chat.
-2. Cuando el usuario pregunte por la foto de cualquier ejercicio, nivel o variante, dile el nombre exacto del archivo `.jpg` del catálogo y explícalo paso a paso.
-"""
-
-# 4. Configuración del modelo (versión gratuita activa con cuota amplia)
-modelo = genai.GenerativeModel(
-    model_name="gemini-flash-lite-latest",
-    system_instruction=instrucciones
+# ==============================================================================
+# 1. CONFIGURACIÓN DE PÁGINA Y CSS ESTILO "APP NATIVA / WEB.APP"
+# ==============================================================================
+st.set_page_config(
+    page_title="Desencadenado Pro — Tu Cuerpo es tu Gimnasio",
+    page_icon="🔥",
+    layout="wide",
+    initial_sidebar_state="collapsed"
 )
 
-# 5. Interfaz del Chat
-st.title("💪 Entrenador IA - Método Desencadenado")
-st.caption(f"📍 Estado actual: **Semana {semana} | Día {dia_semana}** — Niveles: Flexiones N{nivel_flexiones} · Verticales N{nivel_verticales} · Dominadas N{nivel_dominadas} · Sentadillas N{nivel_sentadillas} · Core N{nivel_core}")
+st.markdown(
+    """
+    <style>
+    /* Ocultar chrome innecesario de Streamlit para estética de App */
+    #MainMenu {visibility: hidden;}
+    footer {visibility: hidden;}
+    header[data-testid="stHeader"] {background: transparent;}
 
-# Memoria del chat
-if "mensajes" not in st.session_state:
-    st.session_state.mensajes = []
+    /* Contenedor optimizado para móvil y escritorio */
+    .block-container {
+        padding-top: 1.4rem !important;
+        padding-bottom: 3rem !important;
+        max-width: 1100px;
+    }
 
-# Mostrar mensajes anteriores en pantalla (junto con sus fotos si las tienen)
-for msg in st.session_state.mensajes:
-    with st.chat_message(msg["rol"]):
-        st.markdown(msg["texto"])
-        if msg["rol"] == "assistant":
-            mostrar_fotos_mencionadas(msg["texto"])
+    /* Tarjetas visuales de ejercicio */
+    .exercise-card {
+        background: linear-gradient(145deg, #161B22 0%, #1C2330 100%);
+        border: 1px solid #2D3748;
+        border-left: 4px solid #F97316;
+        border-radius: 14px;
+        padding: 16px 18px;
+        margin-bottom: 14px;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+    }
+    .exercise-card-done {
+        border-left: 4px solid #10B981 !important;
+        opacity: 0.88;
+    }
+    .exercise-title {
+        font-size: 1.12rem;
+        font-weight: 700;
+        color: #F8FAFC;
+        margin-bottom: 4px;
+    }
+    .badge-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 8px 0 10px 0;
+    }
+    .pill {
+        background: #242E3F;
+        color: #E2E8F0;
+        padding: 3px 10px;
+        border-radius: 999px;
+        font-size: 0.80rem;
+        font-weight: 600;
+        border: 1px solid #334155;
+    }
+    .pill-accent {
+        background: rgba(249, 115, 22, 0.16);
+        color: #FDBA74;
+        border: 1px solid rgba(249, 115, 22, 0.45);
+    }
+    .cue-box {
+        background: rgba(15, 23, 42, 0.65);
+        border-radius: 8px;
+        padding: 8px 12px;
+        font-size: 0.86rem;
+        color: #CBD5E1;
+        margin-top: 6px;
+    }
 
-# Caja para escribir nuevas preguntas
-pregunta = st.chat_input("Ej: ¿Qué me toca entrenar hoy? o ¿Qué foto es el nivel 3 de dominadas?")
+    /* Métricas estilo dashboard */
+    div[data-testid="stMetric"] {
+        background: #161B22;
+        border: 1px solid #2D3748;
+        border-radius: 12px;
+        padding: 12px 14px;
+    }
 
-if pregunta:
-    # Mostrar y guardar lo que pregunta el usuario
-    st.session_state.mensajes.append({"rol": "user", "texto": pregunta})
-    with st.chat_message("user"):
-        st.markdown(pregunta)
+    /* Pestañas estilo barra superior moderna */
+    button[data-baseweb="tab"] {
+        font-size: 0.96rem !important;
+        font-weight: 600 !important;
+        padding: 10px 18px !important;
+    }
 
-    # Generar y mostrar respuesta de la IA (con detector de fotos automático y control de errores)
-    with st.chat_message("assistant"):
+    /* Botones más cómodos para el pulgar en móvil */
+    .stButton > button {
+        border-radius: 10px !important;
+        font-weight: 600 !important;
+        min-height: 44px;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True
+)
+
+# ==============================================================================
+# 2. CATÁLOGO DE PROGRESIONES DE "DESENCADENADO" (4 PATRONES)
+# ==============================================================================
+PROGRESIONES_LIBRO = {
+    "Empuje": [
+        "1. Flexiones contra la pared",
+        "2. Flexiones inclinadas (mesa/banco)",
+        "3. Flexiones de rodillas",
+        "4. Flexiones clásicas estrictas",
+        "5. Flexiones diamante / cerradas",
+        "6. Flexiones declinadas (pies elevados)",
+        "7. Fondos en paralelas / Flexiones en pica",
+        "8. Flexiones arquero",
+        "9. Flexiones en pino asistidas (HSPU)",
+        "10. Flexiones a una mano / Pino libre"
+    ],
+    "Tirón": [
+        "1. Remo en puerta / inclinado alto",
+        "2. Remo invertido rodillas flexionadas",
+        "3. Remo invertido piernas estiradas",
+        "4. Colgado activo + retracción escapular",
+        "5. Dominadas excéntricas (negativas lentas)",
+        "6. Dominadas asistidas con banda",
+        "7. Dominadas supinas (Chin-ups)",
+        "8. Dominadas pronas estrictas (Pull-ups)",
+        "9. Dominadas arquero / L-Sit Pull-ups",
+        "10. Muscle-up / Dominada a una mano"
+    ],
+    "Pierna": [
+        "1. Sentadilla asistida (silla/marco)",
+        "2. Sentadilla al aire (profunda)",
+        "3. Zancadas hacia atrás / Split Squat",
+        "4. Sentadilla búlgara (pie trasero elevado)",
+        "5. Puente de glúteo a una pierna",
+        "6. Sentadilla cosaca / lateral profunda",
+        "7. Sentadilla camarón (Shrimp Squat)",
+        "8. Pistol Squat asistida (anillas/banco)",
+        "9. Pistol Squat estricta completa",
+        "10. Pistol con lastre / Saltos pliométricos"
+    ],
+    "Core": [
+        "1. Plancha inclinada / Dead Bug",
+        "2. Plancha frontal estricta (60s)",
+        "3. Plancha lateral + Bird-Dog",
+        "4. Hollow Body (posición barco)",
+        "5. Elevaciones de rodillas en suelo",
+        "6. Elevaciones de rodillas colgado",
+        "7. L-Sit en suelo (pies asistidos / tuck)",
+        "8. L-Sit estricta en paralelas o suelo",
+        "9. Elevaciones de piernas a la barra (Toes to Bar)",
+        "10. Rueda abdominal de pie / Dragon Flag"
+    ]
+}
+
+# ==============================================================================
+# 3. BIBLIOTECA AUTOMÁTICA DE FOTOS DE EJERCICIOS (CARPETA O ZIP EXISTENTE)
+# ==============================================================================
+CARPETA_FOTOS = "fotos_ejercicios_desencadenado"
+
+def normalizar_texto(t):
+    t = unicodedata.normalize("NFKD", str(t)).encode("ascii", "ignore").decode("ascii")
+    return re.sub(r"[^a-z0-9]+", " ", t.lower()).strip()
+
+@st.cache_resource
+def preparar_fotos_ejercicios():
+    os.makedirs(CARPETA_FOTOS, exist_ok=True)
+    # Si hay un zip de fotos en el repositorio, lo extrae una sola vez
+    for f in os.listdir("."):
+        if f.lower().endswith(".zip") and ("foto" in f.lower() or "desencadenado" in f.lower()):
+            try:
+                with zipfile.ZipFile(f, "r") as z:
+                    for member in z.namelist():
+                        if "__MACOSX" in member or os.path.basename(member).startswith("._"):
+                            continue
+                        bname = os.path.basename(member)
+                        if bname.lower().endswith((".jpg", ".jpeg", ".png", ".webp")):
+                            destino = os.path.join(CARPETA_FOTOS, bname)
+                            if not os.path.isfile(destino):
+                                with z.open(member) as src, open(destino, "wb") as dst:
+                                    dst.write(src.read())
+            except Exception:
+                pass
+
+    fotos = {}
+    for carpeta in [CARPETA_FOTOS, "fotos", "imagenes", "."]:
+        if not os.path.isdir(carpeta):
+            continue
+        for f in sorted(os.listdir(carpeta)):
+            if f.lower().endswith((".jpg", ".jpeg", ".png", ".webp")) and not f.startswith("._"):
+                fotos[f] = os.path.join(carpeta, f)
+    return fotos
+
+FOTOS_DISPONIBLES = preparar_fotos_ejercicios()
+
+def buscar_foto_ejercicio(nombre_ejercicio, keyword=""):
+    if not FOTOS_DISPONIBLES:
+        return None
+    if keyword and keyword in FOTOS_DISPONIBLES:
+        return FOTOS_DISPONIBLES[keyword]
+
+    consulta = normalizar_texto(f"{nombre_ejercicio} {keyword}")
+    palabras_q = [p for p in consulta.split() if len(p) >= 3 and p not in {"con", "una", "las", "los", "del", "para", "por", "sin"}]
+    if not palabras_q:
+        return None
+
+    mejor_ruta = None
+    mejor_score = 0
+    for fname, ruta in FOTOS_DISPONIBLES.items():
+        fn_norm = normalizar_texto(os.path.splitext(fname)[0])
+        score = sum(2 if p in fn_norm.split() else (1 if p in fn_norm else 0) for p in palabras_q)
+        if score > mejor_score:
+            mejor_score = score
+            mejor_ruta = ruta
+    return mejor_ruta if mejor_score >= 2 else None
+
+# ==============================================================================
+# 4. CONEXIÓN CON GOOGLE SHEETS (PERSISTENCIA REAL CON FALLBACK LOCAL)
+# ==============================================================================
+@st.cache_resource
+def conectar_google_sheets():
+    if not TIENE_GSPREAD:
+        return None, "Librería `gspread` no instalada."
+    if "gcp_service_account" not in st.secrets or "SHEET_ID" not in st.secrets:
+        return None, "Sin credenciales de Google Sheets en Secrets (usando modo local temporal)."
+    try:
+        scopes = [
+            "https://www.googleapis.com/auth/spreadsheets",
+            "https://www.googleapis.com/auth/drive"
+        ]
+        creds = Credentials.from_service_account_info(
+            dict(st.secrets["gcp_service_account"]), scopes=scopes
+        )
+        cliente = gspread.authorize(creds)
+        libro = cliente.open_by_key(st.secrets["SHEET_ID"])
+
+        # Asegurar pestaña "Historial"
         try:
-            historial_api = [
-                {"role": "user" if m["rol"] == "user" else "model", "parts": [m["texto"]]}
-                for m in st.session_state.mensajes[:-1]
-            ]
-            chat = modelo.start_chat(history=historial_api)
-            respuesta = chat.send_message(pregunta)
-            st.markdown(respuesta.text)
-            mostrar_fotos_mencionadas(respuesta.text)
-            st.session_state.mensajes.append({"rol": "assistant", "texto": respuesta.text})
+            ws_hist = libro.worksheet("Historial")
+        except gspread.WorksheetNotFound:
+            ws_hist = libro.add_worksheet(title="Historial", rows=1000, cols=8)
+            ws_hist.append_row([
+                "Fecha", "Tipo_Sesion", "Titulo", "Duracion_min",
+                "RPE", "Series_Totales", "Notas", "Ejercicios_Resumen"
+            ])
+
+        # Asegurar pestaña "Progresiones"
+        try:
+            ws_prog = libro.worksheet("Progresiones")
+        except gspread.WorksheetNotFound:
+            ws_prog = libro.add_worksheet(title="Progresiones", rows=20, cols=4)
+            ws_prog.append_row(["Patron", "Nivel_Actual", "Ejercicio_Actual", "Actualizado"])
+            for patron, lista in PROGRESIONES_LIBRO.items():
+                ws_prog.append_row([patron, 4, lista[3], date.today().isoformat()])
+
+        return {"historial": ws_hist, "progresiones": ws_prog}, "OK"
+    except Exception as e:
+        return None, f"Error conectando a Google Sheets: {e}"
+
+SHEETS_CONN, SHEETS_STATUS = conectar_google_sheets()
+
+def cargar_historial():
+    if SHEETS_CONN:
+        try:
+            datos = SHEETS_CONN["historial"].get_all_records()
+            return pd.DataFrame(datos)
+        except Exception:
+            pass
+    return pd.DataFrame(st.session_state.get("historial_local", []))
+
+def guardar_sesion_en_historial(registro_dict):
+    if SHEETS_CONN:
+        try:
+            SHEETS_CONN["historial"].append_row([
+                registro_dict["Fecha"],
+                registro_dict["Tipo_Sesion"],
+                registro_dict["Titulo"],
+                registro_dict["Duracion_min"],
+                registro_dict["RPE"],
+                registro_dict["Series_Totales"],
+                registro_dict["Notas"],
+                registro_dict["Ejercicios_Resumen"]
+            ])
+            return True, "✅ Sesión guardada permanentemente en tu Google Sheet."
         except Exception as e:
-            st.error(f"Detalle exacto de Google: {e}")
+            return False, f"No se pudo guardar en Google Sheets ({e}). Guardada en memoria local."
+    st.session_state.historial_local.append(registro_dict)
+    return True, "✅ Sesión guardada en la memoria de esta sesión (conecta Google Sheets para persistencia permanente)."
+
+def cargar_progresiones():
+    defaults = {"Empuje": 4, "Tirón": 4, "Pierna": 4, "Core": 4}
+    if SHEETS_CONN:
+        try:
+            filas = SHEETS_CONN["progresiones"].get_all_records()
+            for f in filas:
+                p = f.get("Patron")
+                if p in defaults:
+                    defaults[p] = int(f.get("Nivel_Actual", 4))
+            return defaults
+        except Exception:
+            pass
+    return st.session_state.get("progresiones_local", defaults)
+
+def guardar_progresiones(nuevos_niveles):
+    st.session_state.progresiones_local = dict(nuevos_niveles)
+    if SHEETS_CONN:
+        try:
+            ws = SHEETS_CONN["progresiones"]
+            ws.clear()
+            ws.append_row(["Patron", "Nivel_Actual", "Ejercicio_Actual", "Actualizado"])
+            hoy = date.today().isoformat()
+            for patron, nivel in nuevos_niveles.items():
+                ej = PROGRESIONES_LIBRO[patron][nivel - 1]
+                ws.append_row([patron, nivel, ej, hoy])
+            return True, "✅ Niveles de progresión guardados en Google Sheets."
+        except Exception as e:
+            return False, f"Error al guardar en Sheets: {e}"
+    return True, "✅ Niveles actualizados en memoria local."
+
+# ==============================================================================
+# 5. CRONÓMETRO NATIVO HTML/JS (DESCANSOS, TABATA Y EMOM CON SONIDO WEB AUDIO)
+# ==============================================================================
+def renderizar_cronometro_nativo():
+    html_timer = """
+    <div id="timer-app" style="
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        background: linear-gradient(145deg, #111827 0%, #1E293B 100%);
+        border: 1px solid #334155;
+        border-radius: 16px;
+        padding: 16px;
+        color: #F8FAFC;
+        box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+    ">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+        <div style="font-weight:700; font-size:0.95rem; letter-spacing:0.3px;">⏱️ CRONÓMETRO DE ENTRENO</div>
+        <div style="display:flex; gap:6px;">
+          <button onclick="setMode('rest')" id="btn-mode-rest" class="m-btn active">Descanso</button>
+          <button onclick="setMode('tabata')" id="btn-mode-tabata" class="m-btn">Tabata 20/10</button>
+          <button onclick="setMode('emom')" id="btn-mode-emom" class="m-btn">EMOM 60s</button>
+        </div>
+      </div>
+
+      <div style="text-align:center; padding:8px 0;">
+        <div id="phase-label" style="font-size:0.82rem; font-weight:700; text-transform:uppercase; color:#FDBA74; letter-spacing:1.2px;">LISTO — DESCANSO</div>
+        <div id="time-display" style="font-size:3.1rem; font-weight:800; font-variant-numeric:tabular-nums; line-height:1.1; margin:4px 0; color:#FFFFFF;">01:30</div>
+        <div id="round-display" style="font-size:0.84rem; color:#94A3B8; min-height:18px;"></div>
+      </div>
+
+      <div id="presets-rest" style="display:flex; justify-content:center; flex-wrap:wrap; gap:6px; margin-bottom:12px;">
+        <button onclick="setRest(30)" class="p-btn">30s</button>
+        <button onclick="setRest(60)" class="p-btn">60s</button>
+        <button onclick="setRest(90)" class="p-btn">90s</button>
+        <button onclick="setRest(120)" class="p-btn">2 min</button>
+        <button onclick="setRest(180)" class="p-btn">3 min</button>
+      </div>
+
+      <div id="presets-tabata" style="display:none; justify-content:center; gap:10px; margin-bottom:12px; font-size:0.82rem; color:#CBD5E1; align-items:center;">
+        <label>Trabajo(s): <input id="t-work" type="number" value="20" min="5" max="120" style="width:52px; background:#0F172A; color:#fff; border:1px solid #475569; border-radius:6px; padding:3px; text-align:center;"></label>
+        <label>Desc.(s): <input id="t-rest" type="number" value="10" min="5" max="120" style="width:52px; background:#0F172A; color:#fff; border:1px solid #475569; border-radius:6px; padding:3px; text-align:center;"></label>
+        <label>Rondas: <input id="t-rounds" type="number" value="8" min="1" max="30" style="width:48px; background:#0F172A; color:#fff; border:1px solid #475569; border-radius:6px; padding:3px; text-align:center;"></label>
+      </div>
+
+      <div id="presets-emom" style="display:none; justify-content:center; gap:10px; margin-bottom:12px; font-size:0.82rem; color:#CBD5E1; align-items:center;">
+        <label>Intervalo(s): <input id="e-sec" type="number" value="60" min="20" max="180" style="width:56px; background:#0F172A; color:#fff; border:1px solid #475569; border-radius:6px; padding:3px; text-align:center;"></label>
+        <label>Rondas: <input id="e-rounds" type="number" value="10" min="1" max="40" style="width:50px; background:#0F172A; color:#fff; border:1px solid #475569; border-radius:6px; padding:3px; text-align:center;"></label>
+      </div>
+
+      <div style="display:flex; justify-content:center; gap:10px;">
+        <button onclick="startPause()" id="btn-start" style="flex:1; max-width:170px; background:#F97316; color:#fff; border:none; border-radius:10px; padding:10px 14px; font-weight:700; font-size:0.95rem; cursor:pointer;">▶ Iniciar</button>
+        <button onclick="resetTimer()" style="background:#334155; color:#F8FAFC; border:none; border-radius:10px; padding:10px 16px; font-weight:600; font-size:0.9rem; cursor:pointer;">↺ Reset</button>
+      </div>
+    </div>
+
+    <style>
+      .m-btn {
+        background:#0F172A; color:#CBD5E1; border:1px solid #334155;
+        border-radius:8px; padding:5px 10px; font-size:0.78rem; font-weight:600; cursor:pointer;
+      }
+      .m-btn.active { background:#F97316; color:#FFFFFF; border-color:#F97316; }
+      .p-btn {
+        background:#1E293B; color:#E2E8F0; border:1px solid #475569;
+        border-radius:8px; padding:5px 11px; font-size:0.80rem; font-weight:600; cursor:pointer;
+      }
+      .p-btn:hover { border-color:#F97316; color:#FDBA74; }
+    </style>
+
+    <script>
+      let mode = 'rest';
+      let running = false;
+      let timerId = null;
+      let remaining = 90;
+      let restSetting = 90;
+      let currentRound = 1;
+      let totalRounds = 8;
+      let isWork = true;
+      let audioCtx = null;
+
+      function beep(freq, duration, vol=0.22) {
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.frequency.value = freq;
+          osc.type = 'sine';
+          gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+          osc.start();
+          osc.stop(audioCtx.currentTime + duration);
+        } catch(e) {}
+      }
+
+      function fmt(sec) {
+        const m = String(Math.floor(sec / 60)).padStart(2, '0');
+        const s = String(sec % 60).padStart(2, '0');
+        return m + ':' + s;
+      }
+
+      function updateUI() {
+        document.getElementById('time-display').textContent = fmt(Math.max(0, remaining));
+        const label = document.getElementById('phase-label');
+        const rDisp = document.getElementById('round-display');
+        if (mode === 'rest') {
+          label.textContent = running ? 'DESCANSO EN CURSO' : 'DESCANSO';
+          label.style.color = '#38BDF8';
+          rDisp.textContent = '';
+        } else if (mode === 'tabata') {
+          label.textContent = isWork ? '🔥 ¡TRABAJO!' : '😮‍💨 DESCANSO';
+          label.style.color = isWork ? '#10B981' : '#F59E0B';
+          rDisp.textContent = 'Ronda ' + currentRound + ' de ' + totalRounds;
+        } else {
+          label.textContent = '⚡ EMOM ACTIVO';
+          label.style.color = '#A78BFA';
+          rDisp.textContent = 'Minuto / Ronda ' + currentRound + ' de ' + totalRounds;
+        }
+      }
+
+      function setMode(m) {
+        stopTimer();
+        mode = m;
+        ['rest','tabata','emom'].forEach(k => {
+          document.getElementById('btn-mode-' + k).classList.toggle('active', k === m);
+          document.getElementById('presets-' + k).style.display = (k === m) ? 'flex' : 'none';
+        });
+        resetTimer();
+      }
+
+      function setRest(sec) {
+        stopTimer();
+        restSetting = sec;
+        remaining = sec;
+        updateUI();
+      }
+
+      function stopTimer() {
+        running = false;
+        if (timerId) { clearInterval(timerId); timerId = null; }
+        document.getElementById('btn-start').textContent = '▶ Iniciar';
+        document.getElementById('btn-start').style.background = '#F97316';
+      }
+
+      function resetTimer() {
+        stopTimer();
+        currentRound = 1;
+        isWork = true;
+        if (mode === 'rest') {
+          remaining = restSetting;
+        } else if (mode === 'tabata') {
+          remaining = parseInt(document.getElementById('t-work').value) || 20;
+          totalRounds = parseInt(document.getElementById('t-rounds').value) || 8;
+        } else {
+          remaining = parseInt(document.getElementById('e-sec').value) || 60;
+          totalRounds = parseInt(document.getElementById('e-rounds').value) || 10;
+        }
+        updateUI();
+      }
+
+      function tick() {
+        remaining--;
+        if (remaining > 0 && remaining <= 3) beep(660, 0.10, 0.16);
+
+        if (remaining <= 0) {
+          if (mode === 'rest') {
+            beep(980, 0.35, 0.28);
+            stopTimer();
+            document.getElementById('phase-label').textContent = '✅ ¡LISTO PARA LA SIGUIENTE SERIE!';
+            document.getElementById('phase-label').style.color = '#10B981';
+            document.getElementById('time-display').textContent = '00:00';
+            return;
+          } else if (mode === 'tabata') {
+            const wSec = parseInt(document.getElementById('t-work').value) || 20;
+            const rSec = parseInt(document.getElementById('t-rest').value) || 10;
+            if (isWork) {
+              if (currentRound >= totalRounds) {
+                beep(1046, 0.5, 0.3);
+                stopTimer();
+                document.getElementById('phase-label').textContent = '🏆 ¡TABATA COMPLETADO!';
+                document.getElementById('time-display').textContent = '00:00';
+                return;
+              }
+              isWork = false;
+              remaining = rSec;
+              beep(520, 0.25, 0.22);
+            } else {
+              currentRound++;
+              isWork = true;
+              remaining = wSec;
+              beep(880, 0.25, 0.25);
+            }
+          } else if (mode === 'emom') {
+            if (currentRound >= totalRounds) {
+              beep(1046, 0.5, 0.3);
+              stopTimer();
+              document.getElementById('phase-label').textContent = '🏆 ¡EMOM COMPLETADO!';
+              document.getElementById('time-display').textContent = '00:00';
+              return;
+            }
+            currentRound++;
+            remaining = parseInt(document.getElementById('e-sec').value) || 60;
+            beep(880, 0.28, 0.25);
+          }
+        }
+        updateUI();
+      }
+
+      function startPause() {
+        if (running) {
+          stopTimer();
+        } else {
+          if (remaining <= 0) resetTimer();
+          beep(880, 0.12, 0.18);
+          running = true;
+          document.getElementById('btn-start').textContent = '⏸ Pausar';
+          document.getElementById('btn-start').style.background = '#0284C7';
+          updateUI();
+          timerId = setInterval(tick, 1000);
+        }
+      }
+      updateUI();
+    </script>
+    """
+    components.html(html_timer, height=255)
+
+# ==============================================================================
+# 6. MODELO GEMINI ("LADRILLO" DESENCADENADO - MARCOS VÁZQUEZ)
+# ==============================================================================
+genai.configure(api_key=st.secrets["GEMINI_API_KEY"])
+
+INSTRUCCIONES_DESENCADENADO = """
+Actúa como un Entrenador Experto en Calistenia y Entrenamiento con el Peso Corporal, fiel a la filosofía y progresiones del libro "Desencadenado: tu cuerpo es tu gimnasio" de Marcos Vázquez (Fitness Revolucionario).
+
+PRINCIPIOS CLAVE DEL MÉTODO DESENCADENADO:
+1. Prioriza ejercicios multiarticulares y movimientos naturales en 4 patrones básicos:
+   - Empuje (flexiones en sus progresiones, fondos, pino/HSPU).
+   - Tirón (remos invertidos, dominadas supinas/pronas, anillas).
+   - Pierna / Cadera (sentadillas, zancadas, búlgara, puentes de glúteo, cosaca, pistol squat).
+   - Core / Estabilidad (planchas, hollow body, elevaciones de piernas, L-sit).
+2. Sobrecarga progresiva sin máquinas: se progresa cambiando palancas (progresión más difícil), reduciendo descansos, controlando el tempo/pausas isométricas o aumentando densidad (EMOM / circuitos / Tabata).
+3. Respeto articular y prevención: incluir siempre breve calentamiento articular/activación (3-5 min) y adaptar cualquier ejercicio si el usuario reporta molestias (hombros, muñecas, rodillas, lumbar) sin perder el estímulo.
+4. En sesiones de Fuerza pura: 3-5 series por ejercicio, 5-12 repeticiones (o 20-45s isométricos), descansos de 90-150 segundos dejando 1-2 repeticiones en recámara (RIR 1-2).
+5. En sesiones Metabólicas / HIIT / Tabata: ejercicios seguros que permitan buena técnica bajo fatiga (burpees, sentadillas, mountain climbers, flexiones, jumping jacks, remos).
+6. Tono claro, directo, práctico y motivador en español de España. Nada de paja ni introducciones largas.
+"""
+
+modelo = genai.GenerativeModel(
+    model_name="gemini-flash-lite-latest",
+    system_instruction=INSTRUCCIONES_DESENCADENADO
+)
+
+# ==============================================================================
+# 7. ESTADO DE SESIÓN INICIAL
+# ==============================================================================
+if "historial_local" not in st.session_state:
+    st.session_state.historial_local = []
+if "progresiones_local" not in st.session_state:
+    st.session_state.progresiones_local = cargar_progresiones()
+if "rutina_actual" not in st.session_state:
+    st.session_state.rutina_actual = None
+if "checklist_series" not in st.session_state:
+    st.session_state.checklist_series = {}
+if "chat_desencadenado" not in st.session_state:
+    st.session_state.chat_desencadenado = []
+
+# ==============================================================================
+# 8. FRAGMENTO INTERACTIVO DE TARJETAS DE EJERCICIO (NO RECARGA TODA LA APP)
+# ==============================================================================
+@st.fragment
+def renderizar_tarjetas_rutina():
+    rutina = st.session_state.rutina_actual
+    if not rutina:
+        return
+
+    st.markdown(f"### 🎯 {rutina.get('titulo', 'Sesión Desencadenado')}")
+    if rutina.get("resumen"):
+        st.caption(rutina["resumen"])
+
+    if rutina.get("calentamiento"):
+        with st.expander("🔥 Calentamiento y Activación (3-5 min)", expanded=False):
+            for paso in rutina["calentamiento"]:
+                st.markdown(f"- {paso}")
+
+    ejercicios = rutina.get("ejercicios", [])
+    series_hechas_total = 0
+    series_plan_total = 0
+
+    for idx, ej in enumerate(ejercicios):
+        num_series = int(ej.get("series", 3))
+        series_plan_total += num_series
+        ej_key = f"ej_{idx}"
+        if ej_key not in st.session_state.checklist_series:
+            st.session_state.checklist_series[ej_key] = [False] * num_series
+
+        estados = st.session_state.checklist_series[ej_key]
+        if len(estados) != num_series:
+            estados = [False] * num_series
+            st.session_state.checklist_series[ej_key] = estados
+
+        completado_ej = all(estados)
+        series_hechas_total += sum(estados)
+        clase_extra = " exercise-card-done" if completado_ej else ""
+
+        nombre = ej.get("nombre", f"Ejercicio {idx+1}")
+        patron = ej.get("patron", "General")
+        reps = ej.get("reps_o_tiempo", "8-12 reps")
+        descanso = ej.get("descanso_seg", 90)
+        clave = ej.get("clave_tecnica", "Mantén el core firme y control total en la fase excéntrica.")
+        foto_kw = ej.get("foto_keyword", "")
+        ruta_foto = buscar_foto_ejercicio(nombre, foto_kw)
+
+        st.markdown(
+            f"""
+            <div class="exercise-card{clase_extra}">
+              <div class="exercise-title">{'✅ ' if completado_ej else ''}{idx+1}. {nombre}</div>
+              <div class="badge-row">
+                <span class="pill pill-accent">{patron}</span>
+                <span class="pill">🔁 {num_series} series × {reps}</span>
+                <span class="pill">⏱️ Descanso: {descanso}s</span>
+              </div>
+              <div class="cue-box">💡 <strong>Clave técnica:</strong> {clave}</div>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
+
+        # Checklist de series (compacto y rápido con el pulgar) + Foto desplegable
+        col_checks, col_foto = st.columns([1.8, 1.0])
+        with col_checks:
+            cols_s = st.columns(min(num_series, 6))
+            for s_i in range(num_series):
+                with cols_s[s_i % 6]:
+                    marcado = st.checkbox(
+                        f"S{s_i+1}",
+                        value=estados[s_i],
+                        key=f"chk_{idx}_{s_i}_{rutina.get('id_sesion', '0')}"
+                    )
+                    st.session_state.checklist_series[ej_key][s_i] = marcado
+        with col_foto:
+            if ruta_foto:
+                with st.expander("🖼️ Ver foto técnica", expanded=False):
+                    st.image(ruta_foto, use_container_width=True)
+
+    # Barra de progreso en vivo de la sesión
+    progreso = (series_hechas_total / series_plan_total) if series_plan_total > 0 else 0.0
+    st.progress(progreso, text=f"Progreso de la sesión: {series_hechas_total} / {series_plan_total} series completadas ({int(progreso*100)}%)")
+
+    if rutina.get("vuelta_calma"):
+        with st.expander("🧘 Vuelta a la calma / Movilidad final", expanded=False):
+            for paso in rutina["vuelta_calma"]:
+                st.markdown(f"- {paso}")
+
+    st.markdown("---")
+    st.markdown("#### 💾 Finalizar y Guardar Sesión")
+    c_dur, c_rpe, c_not = st.columns([1, 1, 2])
+    with c_dur:
+        dur_real = st.number_input("Duración real (min)", 5, 120, int(rutina.get("duracion_estimada", 35)), step=5)
+    with c_rpe:
+        rpe_real = st.slider("Esfuerzo percibido (RPE 1-10)", 1, 10, 7)
+    with c_not:
+        notas_fin = st.text_input("Sensaciones / marcas (ej. 'Subí 2 reps en dominadas, hombro bien')", "")
+
+    if st.button("💾 Guardar Entreno en Historial", type="primary", use_container_width=True):
+        resumen_ej = " | ".join([
+            f"{e.get('nombre')} ({sum(st.session_state.checklist_series.get(f'ej_{i}', []))}/{e.get('series', 3)}×{e.get('reps_o_tiempo')})"
+            for i, e in enumerate(ejercicios)
+        ])
+        registro = {
+            "Fecha": datetime.now().strftime("%Y-%m-%d %H:%M"),
+            "Tipo_Sesion": rutina.get("tipo_sesion", "Fuerza"),
+            "Titulo": rutina.get("titulo", "Entreno Desencadenado"),
+            "Duracion_min": int(dur_real),
+            "RPE": int(rpe_real),
+            "Series_Totales": int(series_hechas_total),
+            "Notas": notas_fin,
+            "Ejercicios_Resumen": resumen_ej
+        }
+        ok, msg = guardar_sesion_en_historial(registro)
+        if ok:
+            st.success(msg)
+        else:
+            st.warning(msg)
+
+# ==============================================================================
+# 9. CABECERA Y NAVEGACIÓN PRINCIPAL (3 PESTAÑAS)
+# ==============================================================================
+col_head, col_stat = st.columns([3, 1.3])
+with col_head:
+    st.title("🔥 Desencadenado — Tu Cuerpo es tu Gimnasio")
+with col_stat:
+    st.write("")
+    if SHEETS_CONN:
+        st.success("🟢 Google Sheets conectado")
+    else:
+        st.info("🟡 Modo local (Sheets opcional)")
+
+tab_entreno, tab_progreso, tab_coach = st.tabs([
+    "🏋️ Entreno de Hoy",
+    "📈 Progresiones y Estadísticas",
+    "🤖 Coach IA Desencadenado"
+])
+
+# ==============================================================================
+# PESTAÑA 1: ENTRENO DE HOY (GENERADOR + CRONÓMETRO + TARJETAS INTERACTIVAS)
+# ==============================================================================
+with tab_entreno:
+    col_cfg, col_timer = st.columns([1.25, 1.0])
+
+    with col_cfg:
+        st.markdown("#### ⚙️ Configura tu sesión de hoy")
+        c1, c2 = st.columns(2)
+        with c1:
+            tipo_sesion = st.selectbox(
+                "Formato de sesión",
+                [
+                    "Fuerza Calistenia (Full Body)",
+                    "Empuje + Core",
+                    "Tirón + Pierna",
+                    "Circuito Metabólico",
+                    "Tabata / HIIT Express",
+                    "Movilidad y Recuperación"
+                ]
+            )
+            duracion = st.slider("Tiempo disponible (min)", 10, 60, 30, step=5)
+        with c2:
+            energia = st.select_slider(
+                "Nivel de energía hoy",
+                options=["Baja (suave)", "Media", "Alta", "A tope"],
+                value="Alta"
+            )
+            material = st.multiselect(
+                "Material disponible",
+                ["Solo suelo", "Barra de dominadas", "Anillas / TRX", "Paralelas / Sillas", "Bandas elásticas"],
+                default=["Solo suelo", "Barra de dominadas"]
+            )
+
+        molestias = st.text_input(
+            "¿Alguna molestia o foco especial hoy?",
+            placeholder="Ej: Hombro derecho cargado, quiero dar prioridad a dominadas y core..."
+        )
+
+        if st.button("⚡ Generar Rutina Personalizada", type="primary", use_container_width=True):
+            df_hist = cargar_historial()
+            ultimos_str = "Sin entrenos previos registrados."
+            if not df_hist.empty:
+                ultimos = df_hist.tail(5)
+                ultimos_str = "\n".join([
+                    f"- {r.get('Fecha', '')}: {r.get('Titulo', '')} ({r.get('Tipo_Sesion', '')}, RPE {r.get('RPE', '')}) -> {r.get('Ejercicios_Resumen', '')}"
+                    for _, r in ultimos.iterrows()
+                ])
+
+            niveles_act = st.session_state.progresiones_local
+            niveles_str = "\n".join([
+                f"- {p}: Nivel {n}/10 ({PROGRESIONES_LIBRO[p][n-1]})"
+                for p, n in niveles_act.items()
+            ])
+
+            prompt_rutina = f"""
+Diseña una sesión de entrenamiento siguiendo el método "Desencadenado: tu cuerpo es tu gimnasio" (Marcos Vázquez).
+
+NIVELES ACTUALES DE PROGRESIÓN DEL USUARIO:
+{niveles_str}
+
+ÚLTIMOS ENTRENOS REGISTRADOS (evita repetir exactamente los mismos patrones con fatiga alta):
+{ultimos_str}
+
+PARÁMETROS DE HOY:
+- Formato: {tipo_sesion}
+- Tiempo disponible: {duracion} minutos
+- Energía: {energia}
+- Material disponible: {', '.join(material) if material else 'Solo suelo'}
+- Molestias / peticiones especiales: {molestias if molestias else 'Ninguna'}
+
+Devuelve ÚNICAMENTE un objeto JSON válido (sin texto fuera del JSON ni bloques markdown extra) con esta estructura exacta:
+{{
+  "titulo": "Título atractivo y concreto de la sesión",
+  "resumen": "Explicación breve en 1-2 frases del objetivo biomecánico de hoy",
+  "duracion_estimada": {duracion},
+  "calentamiento": ["Paso 1 (ej. Movilidad escapular 60s)", "Paso 2", "Paso 3"],
+  "ejercicios": [
+    {{
+      "nombre": "Nombre claro del ejercicio adaptado a su nivel",
+      "patron": "Empuje | Tirón | Pierna | Core | Metabólico",
+      "series": 4,
+      "reps_o_tiempo": "6-8 reps",
+      "descanso_seg": 90,
+      "clave_tecnica": "1 consejo técnico preciso y accionable",
+      "foto_keyword": "palabra clave simple del ejercicio (ej: flexion, dominada, pistol, plancha, remo, zancada)"
+    }}
+  ],
+  "vuelta_calma": ["Estiramiento 1", "Estiramiento 2"]
+}}
+Incluye entre 4 y 6 ejercicios perfectamente ajustados a los {duracion} minutos.
+"""
+            with st.spinner("Diseñando tu rutina con tus progresiones e historial..."):
+                try:
+                    resp = modelo.generate_content(prompt_rutina)
+                    match = re.search(r"\{.*\}", resp.text, re.DOTALL)
+                    if match:
+                        rutina_json = json.loads(match.group(0))
+                        rutina_json["tipo_sesion"] = tipo_sesion
+                        rutina_json["id_sesion"] = datetime.now().strftime("%H%M%S")
+                        st.session_state.rutina_actual = rutina_json
+                        st.session_state.checklist_series = {}
+                        st.rerun()
+                    else:
+                        st.error("La IA no devolvió el formato esperado. Vuelve a pulsar el botón.")
+                except Exception as e:
+                    st.error(f"Error al generar la rutina: {e}")
+
+    with col_timer:
+        renderizar_cronometro_nativo()
+
+    st.markdown("---")
+    if st.session_state.rutina_actual:
+        renderizar_tarjetas_rutina()
+    else:
+        st.info("👆 Configura tu tiempo y material arriba y pulsa **Generar Rutina Personalizada** para ver tus tarjetas interactivas con checklist y fotos.")
+
+# ==============================================================================
+# PESTAÑA 2: PROGRESIONES Y ESTADÍSTICAS (RADAR + HISTORIAL GOOGLE SHEETS)
+# ==============================================================================
+with tab_progreso:
+    st.subheader("📈 Mapa de Progresiones y Panel de Evolución")
+
+    col_niveles, col_radar = st.columns([1.25, 1.0])
+
+    with col_niveles:
+        st.markdown("#### 🎯 Tu Nivel Actual en los 4 Patrones de *Desencadenado*")
+        st.caption("Ajusta el peldaño que dominas hoy en cada patrón. El generador de rutinas y el Coach IA usarán estos niveles.")
+
+        nuevos_niveles = {}
+        for patron, lista_ej in PROGRESIONES_LIBRO.items():
+            nivel_prev = st.session_state.progresiones_local.get(patron, 4)
+            nivel_sel = st.slider(
+                f"**{patron}** — {lista_ej[nivel_prev - 1]}",
+                min_value=1, max_value=10, value=int(nivel_prev),
+                key=f"slider_prog_{patron}"
+            )
+            nuevos_niveles[patron] = nivel_sel
+            st.caption(f"↳ Nivel {nivel_sel}/10: **{lista_ej[nivel_sel - 1]}**" + (f" → *Siguiente reto: {lista_ej[nivel_sel]}*" if nivel_sel < 10 else " 🏆 *¡Nivel máximo alcanzado!*"))
+
+        if st.button("💾 Guardar Mis Niveles de Progresión", type="primary"):
+            ok, msg = guardar_progresiones(nuevos_niveles)
+            if ok:
+                st.success(msg)
+            else:
+                st.warning(msg)
+
+    with col_radar:
+        st.markdown("#### 🕸️ Equilibrio de Calistenia")
+        patrones_rad = list(nuevos_niveles.keys())
+        valores_rad = list(nuevos_niveles.values())
+        fig_radar = go.Figure()
+        fig_radar.add_trace(go.Scatterpolar(
+            r=valores_rad + [valores_rad[0]],
+            theta=patrones_rad + [patrones_rad[0]],
+            fill="toself",
+            fillcolor="rgba(249, 115, 22, 0.28)",
+            line=dict(color="#F97316", width=3),
+            name="Nivel actual"
+        ))
+        fig_radar.update_layout(
+            polar=dict(
+                bgcolor="#161B22",
+                radialaxis=dict(visible=True, range=[0, 10], gridcolor="#334155", tickfont=dict(color="#94A3B8")),
+                angularaxis=dict(gridcolor="#334155", tickfont=dict(color="#F8FAFC", size=13))
+            ),
+            paper_bgcolor="rgba(0,0,0,0)",
+            plot_bgcolor="rgba(0,0,0,0)",
+            margin=dict(l=40, r=40, t=25, b=25),
+            height=340,
+            showlegend=False
+        )
+        st.plotly_chart(fig_radar, use_container_width=True)
+
+    st.markdown("---")
+    st.markdown("#### 📊 Historial de Entrenamientos")
+    df_hist = cargar_historial()
+
+    if not df_hist.empty:
+        k1, k2, k3, k4 = st.columns(4)
+        k1.metric("Sesiones totales", len(df_hist))
+        k2.metric("Minutos acumulados", f"{int(pd.to_numeric(df_hist['Duracion_min'], errors='coerce').fillna(0).sum())} min")
+        k3.metric("Series completadas", int(pd.to_numeric(df_hist["Series_Totales"], errors="coerce").fillna(0).sum()))
+        rpe_med = pd.to_numeric(df_hist["RPE"], errors="coerce").mean()
+        k4.metric("RPE medio", f"{rpe_med:.1f} / 10" if pd.notna(rpe_med) else "-")
+
+        df_plot = df_hist.copy()
+        df_plot["Fecha_corta"] = df_plot["Fecha"].astype(str).str.slice(0, 10)
+        df_plot["Series_Totales"] = pd.to_numeric(df_plot["Series_Totales"], errors="coerce").fillna(0)
+        fig_bar = px.bar(
+            df_plot.tail(14),
+            x="Fecha_corta",
+            y="Series_Totales",
+            color="Tipo_Sesion",
+            title="Series completadas en las últimas sesiones",
+            template="plotly_dark"
+        )
+        fig_bar.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#161B22", height=300)
+        st.plotly_chart(fig_bar, use_container_width=True)
+
+        st.dataframe(df_hist.iloc[::-1], use_container_width=True, hide_index=True)
+
+        csv_backup = df_hist.to_csv(index=False).encode("utf-8")
+        st.download_button("⬇️ Descargar historial en CSV", csv_backup, "historial_desencadenado.csv", "text/csv")
+    else:
+        st.info("Aún no tienes entrenamientos guardados. Genera y guarda tu primera sesión en la pestaña **🏋️ Entreno de Hoy**.")
+
+# ==============================================================================
+# PESTAÑA 3: COACH IA CONECTADO AL HISTORIAL Y PROGRESIONES
+# ==============================================================================
+with tab_coach:
+    st.subheader("🤖 Coach IA Desencadenado (Con acceso a tu Historial y Niveles)")
+    st.caption("Pregúntale cómo desbloquear una progresión, adaptar un ejercicio por molestias o planificar tu semana.")
+
+    for msg in st.session_state.chat_desencadenado:
+        with st.chat_message(msg["rol"]):
+            st.markdown(msg["texto"])
+            if msg["rol"] == "assistant" and msg.get("foto"):
+                st.image(msg["foto"], width=360)
+
+    pregunta = st.chat_input("Ej: ¿Cómo paso de flexiones diamante a flexiones arquero sin sobrecargar las muñecas?")
+    if pregunta:
+        st.session_state.chat_desencadenado.append({"rol": "user", "texto": pregunta})
+        with st.chat_message("user"):
+            st.markdown(pregunta)
+
+        with st.chat_message("assistant"):
+            try:
+                niveles_ctx = ", ".join([
+                    f"{p}: Nv.{n} ({PROGRESIONES_LIBRO[p][n-1]})"
+                    for p, n in st.session_state.progresiones_local.items()
+                ])
+                df_h = cargar_historial()
+                hist_ctx = "Sin sesiones previas."
+                if not df_h.empty:
+                    hist_ctx = "; ".join([
+                        f"{r.get('Fecha','')}: {r.get('Titulo','')} (RPE {r.get('RPE','')})"
+                        for _, r in df_h.tail(4).iterrows()
+                    ])
+
+                contexto_vivo = f"[DATOS REALES DEL ATLETA — Niveles: {niveles_ctx} | Últimos entrenos: {hist_ctx}]\n\nPregunta: {pregunta}"
+
+                historial_api = [
+                    {"role": "user" if m["rol"] == "user" else "model", "parts": [m["texto"]]}
+                    for m in st.session_state.chat_desencadenado[:-1]
+                ]
+                chat = modelo.start_chat(history=historial_api)
+                resp = chat.send_message(contexto_vivo)
+                st.markdown(resp.text)
+
+                foto_match = buscar_foto_ejercicio(pregunta)
+                if foto_match:
+                    st.image(foto_match, width=360)
+
+                st.session_state.chat_desencadenado.append({
+                    "rol": "assistant",
+                    "texto": resp.text,
+                    "foto": foto_match
+                })
+            except Exception as e:
+                st.error(f"Error de conexión con Gemini: {e}")
