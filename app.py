@@ -147,7 +147,6 @@ st.markdown(
 
 # ==============================================================================
 # 2. PROGRESIONES OFICIALES DE "DESENCADENADO" (5 PATRONES x 5 NIVELES N1-N5)
-#    EMPAREJADAS 1 A 1 CON LOS ARCHIVOS REALES DEL REPOSITORIO
 # ==============================================================================
 PROGRESIONES_LIBRO = {
     "Flexiones": [
@@ -185,6 +184,15 @@ PROGRESIONES_LIBRO = {
         {"nivel": 4, "nombre": "N4. Levantamiento piernas colgado encogidas", "foto": "05_Core_N4_Levantamiento_Piernas_Colgado_Encogidas.jpg"},
         {"nivel": 5, "nombre": "N5. Levantamiento piernas colgado estiradas", "foto": "05_Core_N5_Levantamiento_Piernas_Colgado_Estiradas.jpg"},
     ]
+}
+
+NIVELES_PREAJUSTE = {
+    "Personalizado (elegir por patrón)": None,
+    "N1 — Principiante (todos en N1)": 1,
+    "N2 — Básico (todos en N2)": 2,
+    "N3 — Intermedio (todos en N3)": 3,
+    "N4 — Avanzado (todos en N4)": 4,
+    "N5 — Experto / Élite (todos en N5)": 5,
 }
 
 PREFIJOS_PATRON = {
@@ -302,7 +310,6 @@ def buscar_foto_ejercicio(nombre_ejercicio, foto_archivo="", keyword="", patron=
     if not FOTOS_DISPONIBLES:
         return None
 
-    # 1. Coincidencia exacta por nombre de archivo
     if foto_archivo:
         if foto_archivo in FOTOS_DISPONIBLES:
             return FOTOS_DISPONIBLES[foto_archivo]
@@ -311,7 +318,6 @@ def buscar_foto_ejercicio(nombre_ejercicio, foto_archivo="", keyword="", patron=
             if fname.lower() == fa_base:
                 return ruta
 
-    # 2. Filtrar por prefijo de categoría para evitar cruces erróneos (ej. Core -> Flexión)
     prefijo_esperado = PREFIJOS_PATRON.get(normalizar_texto(patron), "")
 
     consulta_norm = normalizar_texto(f"{nombre_ejercicio} {keyword} {foto_archivo}")
@@ -872,7 +878,7 @@ modelo = genai.GenerativeModel(
 )
 
 # ==============================================================================
-# 7. ESTADO DE SESIÓN Y PLANTILLA FULL BODY DIRECTA CON FOTOS EXACTAS
+# 7. ESTADO DE SESIÓN Y SINCRONIZACIÓN AUTOMÁTICA DE NIVELES ENTRE PESTAÑAS
 # ==============================================================================
 if "historial_local" not in st.session_state:
     st.session_state.historial_local = []
@@ -886,6 +892,27 @@ if "reps_reales" not in st.session_state:
     st.session_state.reps_reales = {}
 if "chat_desencadenado" not in st.session_state:
     st.session_state.chat_desencadenado = []
+
+def aplicar_preajuste_general():
+    etiqueta = st.session_state.get("sel_nivel_general")
+    nivel_fijo = NIVELES_PREAJUSTE.get(etiqueta)
+    if nivel_fijo is not None:
+        for p in PROGRESIONES_LIBRO.keys():
+            st.session_state.progresiones_local[p] = nivel_fijo
+            st.session_state[f"hoy_niv_{p}"] = nivel_fijo
+            st.session_state[f"slider_prog_{p}"] = nivel_fijo
+
+def sincronizar_desde_hoy(patron):
+    nuevo = int(st.session_state[f"hoy_niv_{patron}"])
+    st.session_state.progresiones_local[patron] = nuevo
+    st.session_state[f"slider_prog_{patron}"] = nuevo
+    st.session_state["sel_nivel_general"] = "Personalizado (elegir por patrón)"
+
+def sincronizar_desde_progreso(patron):
+    nuevo = int(st.session_state[f"slider_prog_{patron}"])
+    st.session_state.progresiones_local[patron] = nuevo
+    st.session_state[f"hoy_niv_{patron}"] = nuevo
+    st.session_state["sel_nivel_general"] = "Personalizado (elegir por patrón)"
 
 def crear_rutina_rapida_fullbody():
     niv = st.session_state.progresiones_local
@@ -1146,7 +1173,7 @@ tab_entreno, tab_progreso, tab_galeria, tab_coach = st.tabs([
 ])
 
 # ==============================================================================
-# PESTAÑA 1: ENTRENO DE HOY
+# PESTAÑA 1: ENTRENO DE HOY (CON SELECTOR DE NIVEL INTEGRADO)
 # ==============================================================================
 with tab_entreno:
     expandir_config = st.session_state.rutina_actual is None
@@ -1177,6 +1204,31 @@ with tab_entreno:
                 ["Solo suelo", "Barra dominadas", "Sillas / Mesa", "Balón / Rueda", "Bandas"],
                 default=["Solo suelo", "Barra dominadas"]
             )
+
+        # ---- SELECTOR DE NIVEL DIRECTAMENTE EN LA CONFIGURACIÓN DE RUTINA ----
+        st.markdown("##### 🎯 Nivel actual (N1–N5 de *Desencadenado*)")
+        st.selectbox(
+            "Preajuste rápido de nivel",
+            list(NIVELES_PREAJUSTE.keys()),
+            key="sel_nivel_general",
+            on_change=aplicar_preajuste_general,
+            help="Elige un nivel global N1–N5 para ajustar todos los patrones a la vez, o afina cada patrón individualmente abajo."
+        )
+
+        cols_niv = st.columns(5)
+        for idx_p, (patron, lista_ej) in enumerate(PROGRESIONES_LIBRO.items()):
+            niv_act = int(st.session_state.progresiones_local.get(patron, 3))
+            if f"hoy_niv_{patron}" not in st.session_state:
+                st.session_state[f"hoy_niv_{patron}"] = niv_act
+            with cols_niv[idx_p]:
+                st.selectbox(
+                    patron,
+                    options=[1, 2, 3, 4, 5],
+                    format_func=lambda n, l=lista_ej: f"N{n} · {l[n-1]['nombre'].split('. ', 1)[1]}",
+                    key=f"hoy_niv_{patron}",
+                    on_change=sincronizar_desde_hoy,
+                    args=(patron,)
+                )
 
         molestias = st.text_input(
             "Molestia o foco hoy",
@@ -1272,10 +1324,10 @@ Incluye entre 4 y 6 ejercicios ajustados a {duracion} min.
         st.markdown("---")
         renderizar_tarjetas_rutina()
     else:
-        st.info("👆 Pulsa **⚡ Generar con IA** o **🚀 Full Body Directo** para cargar tus tarjetas con fotos y checklist.")
+        st.info("👆 Elige tu nivel arriba y pulsa **⚡ Generar con IA** o **🚀 Full Body Directo** para cargar tus tarjetas con fotos y checklist.")
 
 # ==============================================================================
-# PESTAÑA 2: PROGRESIONES OFICIALES (N1-N5 CON FOTO EN VIVO) Y ESTADÍSTICAS
+# PESTAÑA 2: PROGRESIONES OFICIALES (N1-N5 SINCRONIZADAS) Y ESTADÍSTICAS
 # ==============================================================================
 with tab_progreso:
     df_hist = cargar_historial()
@@ -1301,18 +1353,22 @@ with tab_progreso:
         st.markdown("#### 🎯 Tus 5 Progresiones Oficiales (N1–N5)")
         nuevos_niveles = {}
         for patron, lista_ej in PROGRESIONES_LIBRO.items():
-            nivel_prev = st.session_state.progresiones_local.get(patron, 3)
+            nivel_prev = int(st.session_state.progresiones_local.get(patron, 3))
+            if f"slider_prog_{patron}" not in st.session_state:
+                st.session_state[f"slider_prog_{patron}"] = nivel_prev
             nivel_sel = st.slider(
                 f"{patron} (N{nivel_prev}/5)",
-                min_value=1, max_value=5, value=int(nivel_prev),
-                key=f"slider_prog_{patron}"
+                min_value=1, max_value=5,
+                key=f"slider_prog_{patron}",
+                on_change=sincronizar_desde_progreso,
+                args=(patron,)
             )
             nuevos_niveles[patron] = nivel_sel
             item_act = lista_ej[nivel_sel - 1]
             sig = f" → *Reto: {lista_ej[nivel_sel]['nombre']}*" if nivel_sel < 5 else " 🏆 *¡Nivel 5 dominado!*"
             st.caption(f"**{item_act['nombre']}**{sig}")
 
-        if st.button("💾 Guardar Niveles", type="primary", use_container_width=True):
+        if st.button("💾 Guardar Niveles en Sheets", type="primary", use_container_width=True):
             ok, msg = guardar_progresiones(nuevos_niveles)
             st.success(msg) if ok else st.warning(msg)
 
@@ -1425,7 +1481,7 @@ with tab_galeria:
 # ==============================================================================
 with tab_coach:
     st.subheader("🤖 Coach IA Desencadenado")
-    st.caption("Conoce tus niveles N1–N5, tus últimos entrenos y tus 99 fotos del libro.")
+    st.caption("Conoce tus niveles N1–N5, tus últimos entrenos y tus fotos del libro.")
 
     for msg in st.session_state.chat_desencadenado:
         with st.chat_message(msg["rol"]):
