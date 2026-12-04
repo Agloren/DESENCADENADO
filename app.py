@@ -26,32 +26,29 @@ st.set_page_config(
     page_title="Desencadenado Pro — Tu Cuerpo es tu Gimnasio",
     page_icon="🔥",
     layout="wide",
-    initial_sidebar_state="collapsed"
+    initial_sidebar_state="auto"
 )
 
 st.markdown(
     """
     <style>
-    /* Ocultar chrome innecesario de Streamlit para estética de App */
     #MainMenu {visibility: hidden;}
     footer {visibility: hidden;}
     header[data-testid="stHeader"] {background: transparent;}
 
-    /* Contenedor optimizado para móvil y escritorio */
     .block-container {
         padding-top: 1.4rem !important;
         padding-bottom: 3rem !important;
-        max-width: 1100px;
+        max-width: 1120px;
     }
 
-    /* Tarjetas visuales de ejercicio */
     .exercise-card {
         background: linear-gradient(145deg, #161B22 0%, #1C2330 100%);
         border: 1px solid #2D3748;
         border-left: 4px solid #F97316;
         border-radius: 14px;
         padding: 16px 18px;
-        margin-bottom: 14px;
+        margin-bottom: 10px;
         box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
     }
     .exercise-card-done {
@@ -93,7 +90,6 @@ st.markdown(
         margin-top: 6px;
     }
 
-    /* Métricas estilo dashboard */
     div[data-testid="stMetric"] {
         background: #161B22;
         border: 1px solid #2D3748;
@@ -101,14 +97,12 @@ st.markdown(
         padding: 12px 14px;
     }
 
-    /* Pestañas estilo barra superior moderna */
     button[data-baseweb="tab"] {
         font-size: 0.96rem !important;
         font-weight: 600 !important;
         padding: 10px 18px !important;
     }
 
-    /* Botones más cómodos para el pulgar en móvil */
     .stButton > button {
         border-radius: 10px !important;
         font-weight: 600 !important;
@@ -174,68 +168,143 @@ PROGRESIONES_LIBRO = {
 }
 
 # ==============================================================================
-# 3. BIBLIOTECA AUTOMÁTICA DE FOTOS DE EJERCICIOS (CARPETA O ZIP EXISTENTE)
+# 3. BIBLIOTECA AUTOMÁTICA DE FOTOS (BUSCA EN TODO EL REPO Y DESCOMPRIME ZIPS)
 # ==============================================================================
-CARPETA_FOTOS = "fotos_ejercicios_desencadenado"
+CARPETA_FOTOS_EXTRAIDAS = "fotos_ejercicios_extraidas"
+EXTENSIONES_IMG = (".jpg", ".jpeg", ".png", ".webp")
+STOPWORDS = {
+    "con", "una", "uno", "las", "los", "del", "para", "por", "sin",
+    "sobre", "desde", "hacia", "tipo", "nivel", "estricto", "estrictas", "clasica", "clasicas"
+}
 
 def normalizar_texto(t):
     t = unicodedata.normalize("NFKD", str(t)).encode("ascii", "ignore").decode("ascii")
     return re.sub(r"[^a-z0-9]+", " ", t.lower()).strip()
 
+def raiz_palabra(p):
+    if len(p) > 6:
+        return p[:6]
+    if len(p) > 4 and p.endswith("es"):
+        return p[:-2]
+    if len(p) > 3 and p.endswith("s"):
+        return p[:-1]
+    return p
+
 @st.cache_resource
 def preparar_fotos_ejercicios():
-    os.makedirs(CARPETA_FOTOS, exist_ok=True)
-    # Si hay un zip de fotos en el repositorio, lo extrae una sola vez
-    for f in os.listdir("."):
-        if f.lower().endswith(".zip") and ("foto" in f.lower() or "desencadenado" in f.lower()):
-            try:
-                with zipfile.ZipFile(f, "r") as z:
-                    for member in z.namelist():
-                        if "__MACOSX" in member or os.path.basename(member).startswith("._"):
-                            continue
-                        bname = os.path.basename(member)
-                        if bname.lower().endswith((".jpg", ".jpeg", ".png", ".webp")):
-                            destino = os.path.join(CARPETA_FOTOS, bname)
-                            if not os.path.isfile(destino):
-                                with z.open(member) as src, open(destino, "wb") as dst:
-                                    dst.write(src.read())
-            except Exception:
-                pass
+    os.makedirs(CARPETA_FOTOS_EXTRAIDAS, exist_ok=True)
 
-    fotos = {}
-    for carpeta in [CARPETA_FOTOS, "fotos", "imagenes", "."]:
-        if not os.path.isdir(carpeta):
+    # 1. Buscar y descomprimir cualquier archivo .zip en el repositorio
+    for raiz, _, archivos in os.walk("."):
+        if ".git" in raiz or "__MACOSX" in raiz:
             continue
-        for f in sorted(os.listdir(carpeta)):
-            if f.lower().endswith((".jpg", ".jpeg", ".png", ".webp")) and not f.startswith("._"):
-                fotos[f] = os.path.join(carpeta, f)
+        for f in archivos:
+            if f.lower().endswith(".zip"):
+                ruta_zip = os.path.join(raiz, f)
+                try:
+                    with zipfile.ZipFile(ruta_zip, "r") as z:
+                        for member in z.namelist():
+                            if "__MACOSX" in member or os.path.basename(member).startswith("._"):
+                                continue
+                            bname = os.path.basename(member)
+                            if bname.lower().endswith(EXTENSIONES_IMG):
+                                destino = os.path.join(CARPETA_FOTOS_EXTRAIDAS, bname)
+                                if not os.path.isfile(destino):
+                                    with z.open(member) as src, open(destino, "wb") as dst:
+                                        dst.write(src.read())
+                except Exception:
+                    pass
+
+    # 2. Indexar TODAS las imágenes en cualquier carpeta o subcarpeta del repositorio
+    fotos = {}
+    for raiz, _, archivos in os.walk("."):
+        if ".git" in raiz or "__MACOSX" in raiz or ".streamlit" in raiz:
+            continue
+        for f in sorted(archivos):
+            if f.startswith("._"):
+                continue
+            if f.lower().endswith(EXTENSIONES_IMG):
+                fotos[f] = os.path.join(raiz, f)
     return fotos
 
 FOTOS_DISPONIBLES = preparar_fotos_ejercicios()
+LISTA_FOTOS_TXT = ", ".join(sorted(FOTOS_DISPONIBLES.keys())) if FOTOS_DISPONIBLES else "Ninguna"
 
-def buscar_foto_ejercicio(nombre_ejercicio, keyword=""):
+def buscar_foto_ejercicio(nombre_ejercicio, foto_archivo="", keyword=""):
     if not FOTOS_DISPONIBLES:
         return None
-    if keyword and keyword in FOTOS_DISPONIBLES:
-        return FOTOS_DISPONIBLES[keyword]
 
-    consulta = normalizar_texto(f"{nombre_ejercicio} {keyword}")
-    palabras_q = [p for p in consulta.split() if len(p) >= 3 and p not in {"con", "una", "las", "los", "del", "para", "por", "sin"}]
+    # 1. Coincidencia exacta por nombre de archivo elegido por Gemini
+    if foto_archivo:
+        if foto_archivo in FOTOS_DISPONIBLES:
+            return FOTOS_DISPONIBLES[foto_archivo]
+        fa_base = os.path.basename(foto_archivo).strip().lower()
+        for fname, ruta in FOTOS_DISPONIBLES.items():
+            if fname.lower() == fa_base:
+                return ruta
+
+    # 2. Búsqueda inteligente por tokens y raíces (resuelve singular/plural y acentos)
+    consulta = normalizar_texto(f"{nombre_ejercicio} {keyword} {foto_archivo}")
+    palabras_q = [p for p in consulta.split() if len(p) >= 3 and p not in STOPWORDS]
     if not palabras_q:
         return None
+    raices_q = [raiz_palabra(p) for p in palabras_q]
 
     mejor_ruta = None
     mejor_score = 0
     for fname, ruta in FOTOS_DISPONIBLES.items():
         fn_norm = normalizar_texto(os.path.splitext(fname)[0])
-        score = sum(2 if p in fn_norm.split() else (1 if p in fn_norm else 0) for p in palabras_q)
+        tokens_fn = fn_norm.split()
+        score = 0
+        for p, r in zip(palabras_q, raices_q):
+            if p in tokens_fn:
+                score += 4
+            elif p in fn_norm:
+                score += 3
+            elif len(r) >= 4 and r in fn_norm:
+                score += 2
         if score > mejor_score:
             mejor_score = score
             mejor_ruta = ruta
+
     return mejor_ruta if mejor_score >= 2 else None
 
+def extraer_fotos_en_texto(texto_respuesta):
+    if not FOTOS_DISPONIBLES:
+        return []
+    encontradas = []
+    texto_low = texto_respuesta.lower()
+    for fname, ruta in FOTOS_DISPONIBLES.items():
+        if fname.lower() in texto_low and ruta not in encontradas:
+            encontradas.append(ruta)
+    return encontradas[:4]
+
 # ==============================================================================
-# 4. CONEXIÓN CON GOOGLE SHEETS (PERSISTENCIA REAL CON FALLBACK LOCAL)
+# 4. BARRA LATERAL: BIBLIOTECA VISUAL DE EJERCICIOS (VERIFICACIÓN INMEDIATA)
+# ==============================================================================
+st.sidebar.title("📸 Biblioteca de Ejercicios")
+if FOTOS_DISPONIBLES:
+    st.sidebar.success(f"✅ {len(FOTOS_DISPONIBLES)} fotos detectadas en el repositorio")
+    filtro_foto = st.sidebar.text_input("Buscar foto por nombre:", placeholder="Ej: flexion, dominada, pistol...")
+    nombres_ordenados = sorted(FOTOS_DISPONIBLES.keys())
+    if filtro_foto:
+        f_norm = normalizar_texto(filtro_foto)
+        nombres_ordenados = [n for n in nombres_ordenados if f_norm in normalizar_texto(n)]
+
+    foto_sel = st.sidebar.selectbox(
+        "Ver foto del libro:",
+        ["Selecciona un ejercicio..."] + nombres_ordenados
+    )
+    if foto_sel != "Selecciona un ejercicio...":
+        st.sidebar.image(FOTOS_DISPONIBLES[foto_sel], caption=foto_sel, use_container_width=True)
+else:
+    st.sidebar.warning(
+        "⚠️ No se detectó ninguna imagen (.jpg/.png/.zip) en el repositorio. "
+        "Verifica que tu carpeta de fotos o el archivo `.zip` estén subidos a GitHub."
+    )
+
+# ==============================================================================
+# 5. CONEXIÓN CON GOOGLE SHEETS (PERSISTENCIA REAL CON FALLBACK LOCAL)
 # ==============================================================================
 @st.cache_resource
 def conectar_google_sheets():
@@ -254,7 +323,6 @@ def conectar_google_sheets():
         cliente = gspread.authorize(creds)
         libro = cliente.open_by_key(st.secrets["SHEET_ID"])
 
-        # Asegurar pestaña "Historial"
         try:
             ws_hist = libro.worksheet("Historial")
         except gspread.WorksheetNotFound:
@@ -264,7 +332,6 @@ def conectar_google_sheets():
                 "RPE", "Series_Totales", "Notas", "Ejercicios_Resumen"
             ])
 
-        # Asegurar pestaña "Progresiones"
         try:
             ws_prog = libro.worksheet("Progresiones")
         except gspread.WorksheetNotFound:
@@ -338,7 +405,7 @@ def guardar_progresiones(nuevos_niveles):
     return True, "✅ Niveles actualizados en memoria local."
 
 # ==============================================================================
-# 5. CRONÓMETRO NATIVO HTML/JS (DESCANSOS, TABATA Y EMOM CON SONIDO WEB AUDIO)
+# 6. CRONÓMETRO NATIVO HTML/JS (DESCANSOS, TABATA Y EMOM CON SONIDO WEB AUDIO)
 # ==============================================================================
 def renderizar_cronometro_nativo():
     html_timer = """
@@ -562,12 +629,17 @@ def renderizar_cronometro_nativo():
     components.html(html_timer, height=255)
 
 # ==============================================================================
-# 6. MODELO GEMINI ("LADRILLO" DESENCADENADO - MARCOS VÁZQUEZ)
+# 7. MODELO GEMINI CON EL CATÁLOGO EXACTO DE FOTOS INYECTADO
 # ==============================================================================
 genai.configure(api_key=st.secrets["GEMINI_API_KEY"])
 
-INSTRUCCIONES_DESENCADENADO = """
+INSTRUCCIONES_BASE = """
 Actúa como un Entrenador Experto en Calistenia y Entrenamiento con el Peso Corporal, fiel a la filosofía y progresiones del libro "Desencadenado: tu cuerpo es tu gimnasio" de Marcos Vázquez (Fitness Revolucionario).
+
+REGLA CRÍTICA SOBRE FOTOS DE EJERCICIOS:
+Dispones de este catálogo exacto de archivos de imágenes en el repositorio: [__LISTA_FOTOS__].
+- Cuando generes rutinas en JSON, rellena siempre el campo `"foto_archivo"` con el nombre EXACTO del archivo de esa lista que mejor corresponda al ejercicio (o `""` solo si no existe ninguna foto relacionada).
+- Cuando respondas en el Coach IA hablando de ejercicios, menciona entre paréntesis el nombre exacto del archivo de imagen correspondiente de esa lista para que la aplicación muestre la foto automáticamente debajo de tu respuesta.
 
 PRINCIPIOS CLAVE DEL MÉTODO DESENCADENADO:
 1. Prioriza ejercicios multiarticulares y movimientos naturales en 4 patrones básicos:
@@ -576,11 +648,13 @@ PRINCIPIOS CLAVE DEL MÉTODO DESENCADENADO:
    - Pierna / Cadera (sentadillas, zancadas, búlgara, puentes de glúteo, cosaca, pistol squat).
    - Core / Estabilidad (planchas, hollow body, elevaciones de piernas, L-sit).
 2. Sobrecarga progresiva sin máquinas: se progresa cambiando palancas (progresión más difícil), reduciendo descansos, controlando el tempo/pausas isométricas o aumentando densidad (EMOM / circuitos / Tabata).
-3. Respeto articular y prevención: incluir siempre breve calentamiento articular/activación (3-5 min) y adaptar cualquier ejercicio si el usuario reporta molestias (hombros, muñecas, rodillas, lumbar) sin perder el estímulo.
+3. Respeto articular y prevención: incluir siempre breve calentamiento articular/activación (3-5 min) y adaptar cualquier ejercicio si el usuario reporta molestias sin perder el estímulo.
 4. En sesiones de Fuerza pura: 3-5 series por ejercicio, 5-12 repeticiones (o 20-45s isométricos), descansos de 90-150 segundos dejando 1-2 repeticiones en recámara (RIR 1-2).
-5. En sesiones Metabólicas / HIIT / Tabata: ejercicios seguros que permitan buena técnica bajo fatiga (burpees, sentadillas, mountain climbers, flexiones, jumping jacks, remos).
-6. Tono claro, directo, práctico y motivador en español de España. Nada de paja ni introducciones largas.
+5. En sesiones Metabólicas / HIIT / Tabata: ejercicios seguros que permitan buena técnica bajo fatiga.
+6. Tono claro, directo, práctico y motivador en español de España.
 """
+
+INSTRUCCIONES_DESENCADENADO = INSTRUCCIONES_BASE.replace("__LISTA_FOTOS__", LISTA_FOTOS_TXT)
 
 modelo = genai.GenerativeModel(
     model_name="gemini-flash-lite-latest",
@@ -588,7 +662,7 @@ modelo = genai.GenerativeModel(
 )
 
 # ==============================================================================
-# 7. ESTADO DE SESIÓN INICIAL
+# 8. ESTADO DE SESIÓN INICIAL
 # ==============================================================================
 if "historial_local" not in st.session_state:
     st.session_state.historial_local = []
@@ -602,7 +676,7 @@ if "chat_desencadenado" not in st.session_state:
     st.session_state.chat_desencadenado = []
 
 # ==============================================================================
-# 8. FRAGMENTO INTERACTIVO DE TARJETAS DE EJERCICIO (NO RECARGA TODA LA APP)
+# 9. FRAGMENTO INTERACTIVO DE TARJETAS CON FOTOS VISIBLES DE INMEDIATO
 # ==============================================================================
 @st.fragment
 def renderizar_tarjetas_rutina():
@@ -610,7 +684,12 @@ def renderizar_tarjetas_rutina():
     if not rutina:
         return
 
-    st.markdown(f"### 🎯 {rutina.get('titulo', 'Sesión Desencadenado')}")
+    col_tit, col_ver = st.columns([2.5, 1.0])
+    with col_tit:
+        st.markdown(f"### 🎯 {rutina.get('titulo', 'Sesión Desencadenado')}")
+    with col_ver:
+        mostrar_fotos_cards = st.toggle("🖼️ Mostrar fotos siempre", value=True, key="toggle_fotos_cards")
+
     if rutina.get("resumen"):
         st.caption(rutina["resumen"])
 
@@ -644,27 +723,30 @@ def renderizar_tarjetas_rutina():
         reps = ej.get("reps_o_tiempo", "8-12 reps")
         descanso = ej.get("descanso_seg", 90)
         clave = ej.get("clave_tecnica", "Mantén el core firme y control total en la fase excéntrica.")
+        foto_archivo = ej.get("foto_archivo", "")
         foto_kw = ej.get("foto_keyword", "")
-        ruta_foto = buscar_foto_ejercicio(nombre, foto_kw)
+        ruta_foto = buscar_foto_ejercicio(nombre, foto_archivo=foto_archivo, keyword=foto_kw)
 
-        st.markdown(
-            f"""
-            <div class="exercise-card{clase_extra}">
-              <div class="exercise-title">{'✅ ' if completado_ej else ''}{idx+1}. {nombre}</div>
-              <div class="badge-row">
-                <span class="pill pill-accent">{patron}</span>
-                <span class="pill">🔁 {num_series} series × {reps}</span>
-                <span class="pill">⏱️ Descanso: {descanso}s</span>
-              </div>
-              <div class="cue-box">💡 <strong>Clave técnica:</strong> {clave}</div>
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
+        if ruta_foto and mostrar_fotos_cards:
+            col_info, col_img = st.columns([1.85, 1.0])
+        else:
+            col_info, col_img = st.container(), None
 
-        # Checklist de series (compacto y rápido con el pulgar) + Foto desplegable
-        col_checks, col_foto = st.columns([1.8, 1.0])
-        with col_checks:
+        with col_info:
+            st.markdown(
+                f"""
+                <div class="exercise-card{clase_extra}">
+                  <div class="exercise-title">{'✅ ' if completado_ej else ''}{idx+1}. {nombre}</div>
+                  <div class="badge-row">
+                    <span class="pill pill-accent">{patron}</span>
+                    <span class="pill">🔁 {num_series} series × {reps}</span>
+                    <span class="pill">⏱️ Descanso: {descanso}s</span>
+                  </div>
+                  <div class="cue-box">💡 <strong>Clave técnica:</strong> {clave}</div>
+                </div>
+                """,
+                unsafe_allow_html=True
+            )
             cols_s = st.columns(min(num_series, 6))
             for s_i in range(num_series):
                 with cols_s[s_i % 6]:
@@ -674,12 +756,13 @@ def renderizar_tarjetas_rutina():
                         key=f"chk_{idx}_{s_i}_{rutina.get('id_sesion', '0')}"
                     )
                     st.session_state.checklist_series[ej_key][s_i] = marcado
-        with col_foto:
-            if ruta_foto:
-                with st.expander("🖼️ Ver foto técnica", expanded=False):
-                    st.image(ruta_foto, use_container_width=True)
 
-    # Barra de progreso en vivo de la sesión
+        if col_img is not None and ruta_foto:
+            with col_img:
+                st.image(ruta_foto, caption=os.path.basename(ruta_foto), use_container_width=True)
+
+        st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
+
     progreso = (series_hechas_total / series_plan_total) if series_plan_total > 0 else 0.0
     st.progress(progreso, text=f"Progreso de la sesión: {series_hechas_total} / {series_plan_total} series completadas ({int(progreso*100)}%)")
 
@@ -720,7 +803,7 @@ def renderizar_tarjetas_rutina():
             st.warning(msg)
 
 # ==============================================================================
-# 9. CABECERA Y NAVEGACIÓN PRINCIPAL (3 PESTAÑAS)
+# 10. CABECERA Y NAVEGACIÓN PRINCIPAL (3 PESTAÑAS)
 # ==============================================================================
 col_head, col_stat = st.columns([3, 1.3])
 with col_head:
@@ -809,7 +892,10 @@ PARÁMETROS DE HOY:
 - Material disponible: {', '.join(material) if material else 'Solo suelo'}
 - Molestias / peticiones especiales: {molestias if molestias else 'Ninguna'}
 
-Devuelve ÚNICAMENTE un objeto JSON válido (sin texto fuera del JSON ni bloques markdown extra) con esta estructura exacta:
+FOTOS DISPONIBLES EN EL REPOSITORIO (elige el nombre EXACTO del archivo para "foto_archivo" en cada ejercicio):
+[{LISTA_FOTOS_TXT}]
+
+Devuelve ÚNICAMENTE un objeto JSON válido (sin texto fuera del JSON) con esta estructura exacta:
 {{
   "titulo": "Título atractivo y concreto de la sesión",
   "resumen": "Explicación breve en 1-2 frases del objetivo biomecánico de hoy",
@@ -823,7 +909,8 @@ Devuelve ÚNICAMENTE un objeto JSON válido (sin texto fuera del JSON ni bloques
       "reps_o_tiempo": "6-8 reps",
       "descanso_seg": 90,
       "clave_tecnica": "1 consejo técnico preciso y accionable",
-      "foto_keyword": "palabra clave simple del ejercicio (ej: flexion, dominada, pistol, plancha, remo, zancada)"
+      "foto_archivo": "NOMBRE_EXACTO_DEL_ARCHIVO_DE_LA_LISTA.jpg",
+      "foto_keyword": "palabra clave simple del ejercicio"
     }}
   ],
   "vuelta_calma": ["Estiramiento 1", "Estiramiento 2"]
@@ -946,17 +1033,20 @@ with tab_progreso:
         st.info("Aún no tienes entrenamientos guardados. Genera y guarda tu primera sesión en la pestaña **🏋️ Entreno de Hoy**.")
 
 # ==============================================================================
-# PESTAÑA 3: COACH IA CONECTADO AL HISTORIAL Y PROGRESIONES
+# PESTAÑA 3: COACH IA CONECTADO AL HISTORIAL, PROGRESIONES Y FOTOS
 # ==============================================================================
 with tab_coach:
-    st.subheader("🤖 Coach IA Desencadenado (Con acceso a tu Historial y Niveles)")
-    st.caption("Pregúntale cómo desbloquear una progresión, adaptar un ejercicio por molestias o planificar tu semana.")
+    st.subheader("🤖 Coach IA Desencadenado (Con acceso a tu Historial, Niveles y Fotos)")
+    st.caption("Pregúntale cómo desbloquear una progresión, adaptar un ejercicio por molestias o pedir fotos técnicas del libro.")
 
     for msg in st.session_state.chat_desencadenado:
         with st.chat_message(msg["rol"]):
             st.markdown(msg["texto"])
-            if msg["rol"] == "assistant" and msg.get("foto"):
-                st.image(msg["foto"], width=360)
+            if msg["rol"] == "assistant" and msg.get("fotos"):
+                cols_f = st.columns(min(len(msg["fotos"]), 2))
+                for i_f, r_f in enumerate(msg["fotos"]):
+                    with cols_f[i_f % 2]:
+                        st.image(r_f, caption=os.path.basename(r_f), use_container_width=True)
 
     pregunta = st.chat_input("Ej: ¿Cómo paso de flexiones diamante a flexiones arquero sin sobrecargar las muñecas?")
     if pregunta:
@@ -988,14 +1078,22 @@ with tab_coach:
                 resp = chat.send_message(contexto_vivo)
                 st.markdown(resp.text)
 
-                foto_match = buscar_foto_ejercicio(pregunta)
-                if foto_match:
-                    st.image(foto_match, width=360)
+                fotos_resp = extraer_fotos_en_texto(resp.text)
+                if not fotos_resp:
+                    foto_fb = buscar_foto_ejercicio(f"{pregunta} {resp.text[:180]}")
+                    if foto_fb:
+                        fotos_resp = [foto_fb]
+
+                if fotos_resp:
+                    cols_f = st.columns(min(len(fotos_resp), 2))
+                    for i_f, r_f in enumerate(fotos_resp):
+                        with cols_f[i_f % 2]:
+                            st.image(r_f, caption=os.path.basename(r_f), use_container_width=True)
 
                 st.session_state.chat_desencadenado.append({
                     "rol": "assistant",
                     "texto": resp.text,
-                    "foto": foto_match
+                    "fotos": fotos_resp
                 })
             except Exception as e:
                 st.error(f"Error de conexión con Gemini: {e}")
