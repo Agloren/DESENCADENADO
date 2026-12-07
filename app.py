@@ -20,7 +20,7 @@ except Exception:
     TIENE_GSPREAD = False
 
 # ==============================================================================
-# 1. CONFIGURACIÓN DE PÁGINA Y CSS RESPONSIVE (MÓVIL + ESCRITORIO)
+# 1. CONFIGURACIÓN DE PÁGINA Y CSS RESPONSIVE ESTILO APP NATIVA
 # ==============================================================================
 st.set_page_config(
     page_title="Desencadenado Pro",
@@ -44,6 +44,7 @@ st.markdown(
         max-width: 1100px;
     }
 
+    /* Pestañas compactas en 1 fila en móvil */
     div[data-baseweb="tab-list"] {
         gap: 4px !important;
         justify-content: space-between;
@@ -56,6 +57,7 @@ st.markdown(
         white-space: nowrap !important;
     }
 
+    /* Desplegables multilínea sin cortes */
     div[data-baseweb="select"] > div {
         min-height: 42px !important;
         height: auto !important;
@@ -69,6 +71,69 @@ st.markdown(
         line-height: 1.3 !important;
     }
 
+    /* Banner del Plan Activo + Barra Semanal */
+    .plan-banner {
+        background: linear-gradient(135deg, #161B22 0%, #1E293B 100%);
+        border: 1px solid #334155;
+        border-radius: 16px;
+        padding: 14px 16px;
+        margin-bottom: 12px;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+    }
+    .plan-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 10px;
+    }
+    .plan-title {
+        font-size: 1.02rem;
+        font-weight: 800;
+        color: #F8FAFC;
+    }
+    .plan-sub {
+        font-size: 0.80rem;
+        color: #94A3B8;
+    }
+    .plan-badge {
+        background: rgba(249, 115, 22, 0.18);
+        color: #FDBA74;
+        border: 1px solid rgba(249, 115, 22, 0.5);
+        border-radius: 999px;
+        padding: 3px 10px;
+        font-size: 0.78rem;
+        font-weight: 700;
+    }
+    .week-strip {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 6px;
+        margin-top: 6px;
+    }
+    .day-chip {
+        background: #0F172A;
+        border: 1px solid #2D3748;
+        border-radius: 10px;
+        padding: 6px 2px;
+        text-align: center;
+        font-size: 0.74rem;
+        font-weight: 700;
+        color: #94A3B8;
+    }
+    .day-chip.done {
+        background: rgba(16, 185, 129, 0.16);
+        border-color: #10B981;
+        color: #6EE7B7;
+    }
+    .day-chip.today {
+        background: rgba(249, 115, 22, 0.20);
+        border-color: #F97316;
+        color: #FDBA74;
+    }
+
+    /* Tarjetas visuales de ejercicio */
     .exercise-card {
         background: linear-gradient(145deg, #161B22 0%, #1C2330 100%);
         border: 1px solid #2D3748;
@@ -118,6 +183,99 @@ st.markdown(
         margin-top: 6px;
         line-height: 1.35;
     }
+    .next-up-bar {
+        background: #0F172A;
+        border: 1px dashed #334155;
+        border-radius: 10px;
+        padding: 8px 12px;
+        font-size: 0.82rem;
+        color: #94A3B8;
+        margin-top: 8px;
+    }
+
+    /* Tarjetas de Progreso y Resumen Post-Entreno */
+    .kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 10px;
+        margin-bottom: 12px;
+    }
+    .kpi-card {
+        background: linear-gradient(145deg, #161B22 0%, #1B2330 100%);
+        border: 1px solid #2D3748;
+        border-radius: 14px;
+        padding: 12px 14px;
+    }
+    .kpi-label {
+        font-size: 0.74rem;
+        text-transform: uppercase;
+        letter-spacing: 0.6px;
+        color: #94A3B8;
+        font-weight: 700;
+    }
+    .kpi-val {
+        font-size: 1.45rem;
+        font-weight: 800;
+        color: #F8FAFC;
+        margin-top: 2px;
+    }
+    .kpi-sub {
+        font-size: 0.74rem;
+        color: #FDBA74;
+        margin-top: 2px;
+    }
+
+    /* Calendario mapa de calor 28 días */
+    .cal-grid {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 6px;
+        margin-top: 8px;
+    }
+    .cal-head {
+        text-align: center;
+        font-size: 0.72rem;
+        color: #94A3B8;
+        font-weight: 700;
+        padding-bottom: 2px;
+    }
+    .cal-cell {
+        border-radius: 9px;
+        padding: 8px 4px;
+        text-align: center;
+        font-size: 0.76rem;
+        font-weight: 700;
+        border: 1px solid #2D3748;
+        background: #0F172A;
+        color: #64748B;
+    }
+    .cal-cell.lvl1 {
+        background: rgba(16, 185, 129, 0.22);
+        border-color: #10B981;
+        color: #A7F3D0;
+    }
+    .cal-cell.lvl2 {
+        background: rgba(249, 115, 22, 0.25);
+        border-color: #F97316;
+        color: #FED7AA;
+    }
+    .cal-cell.lvl3 {
+        background: rgba(239, 68, 68, 0.28);
+        border-color: #EF4444;
+        color: #FECACA;
+    }
+    .cal-cell.is-today {
+        box-shadow: 0 0 0 2px #38BDF8 inset;
+    }
+
+    /* Resumen post-entreno */
+    .summary-card {
+        background: linear-gradient(135deg, #10241E 0%, #162B24 100%);
+        border: 1px solid #10B981;
+        border-radius: 14px;
+        padding: 16px;
+        margin: 12px 0;
+    }
 
     div[data-testid="stMetric"] {
         background: #161B22;
@@ -138,6 +296,9 @@ st.markdown(
         button[data-baseweb="tab"] {
             font-size: 0.80rem !important;
             padding: 8px 6px !important;
+        }
+        .kpi-grid {
+            grid-template-columns: repeat(2, 1fr);
         }
     }
     </style>
@@ -184,6 +345,68 @@ PROGRESIONES_LIBRO = {
         {"nivel": 4, "nombre": "N4. Levantamiento piernas colgado encogidas", "foto": "05_Core_N4_Levantamiento_Piernas_Colgado_Encogidas.jpg"},
         {"nivel": 5, "nombre": "N5. Levantamiento piernas colgado estiradas", "foto": "05_Core_N5_Levantamiento_Piernas_Colgado_Estiradas.jpg"},
     ]
+}
+
+# ==============================================================================
+# 3. CATÁLOGO DE PLANES / RETOS DE 21-28 DÍAS
+# ==============================================================================
+PLANES_DESENCADENADO = {
+    "Plan Base Desencadenado (28 días)": {
+        "duracion_dias": 28,
+        "meta_semanal": 4,
+        "descripcion": "Alterna Fuerza Full Body (N1–N5), Empuje+Core, Tirón+Pierna y Metabólico.",
+        "ciclo_semanal": [
+            {"tipo": "fullbody", "etiqueta": "Fuerza Full Body (5 Patrones)"},
+            {"tipo": "descanso", "etiqueta": "Descanso activo / Movilidad"},
+            {"tipo": "empuje_core", "etiqueta": "Empuje (Flexión + Vertical) + Core"},
+            {"tipo": "tiron_pierna", "etiqueta": "Tirón (Dominadas) + Sentadillas"},
+            {"tipo": "descanso", "etiqueta": "Descanso activo / Paseo"},
+            {"tipo": "metabolico", "etiqueta": "Circuito Metabólico Desencadenado"},
+            {"tipo": "descanso", "etiqueta": "Recuperación completa"},
+        ]
+    },
+    "Reto 21 Días — Desbloquea tus Dominadas": {
+        "duracion_dias": 21,
+        "meta_semanal": 4,
+        "descripcion": "Enfoque específico en tirón (03_Dominada), agarre, remos horizontales y escápula.",
+        "ciclo_semanal": [
+            {"tipo": "foco_dominadas", "etiqueta": "Fuerza Dominadas + Remos Horizontales"},
+            {"tipo": "empuje_core", "etiqueta": "Compensación Empuje + Core"},
+            {"tipo": "descanso", "etiqueta": "Descanso de agarre y antebrazos"},
+            {"tipo": "foco_dominadas", "etiqueta": "Volumen Tirón + Negativas / Escápula"},
+            {"tipo": "descanso", "etiqueta": "Recuperación activa"},
+            {"tipo": "fullbody", "etiqueta": "Full Body con prioridad Tirón"},
+            {"tipo": "descanso", "etiqueta": "Descanso completo"},
+        ]
+    },
+    "Reto 21 Días — Core de Acero": {
+        "duracion_dias": 21,
+        "meta_semanal": 4,
+        "descripcion": "Progresión estructurada de 05_Core (suelo, barra, planchas, Bird-Dog y rueda).",
+        "ciclo_semanal": [
+            {"tipo": "foco_core", "etiqueta": "Core Fuerza (Progresión N + Planchas)"},
+            {"tipo": "fullbody", "etiqueta": "Full Body Desencadenado"},
+            {"tipo": "descanso", "etiqueta": "Descanso / Movilidad"},
+            {"tipo": "foco_core", "etiqueta": "Core Anti-Extensión y Rotación"},
+            {"tipo": "tiron_pierna", "etiqueta": "Tirón + Sentadillas"},
+            {"tipo": "descanso", "etiqueta": "Recuperación activa"},
+            {"tipo": "descanso", "etiqueta": "Descanso completo"},
+        ]
+    },
+    "Reto 28 Días — Vertical y Pino (Handstand)": {
+        "duracion_dias": 28,
+        "meta_semanal": 4,
+        "descripcion": "Fuerza de hombro vertical (02_Vertical), línea corporal y práctica técnica de pino.",
+        "ciclo_semanal": [
+            {"tipo": "foco_vertical", "etiqueta": "Empuje Vertical + Línea de Pino"},
+            {"tipo": "tiron_pierna", "etiqueta": "Compensación Tirón + Pierna"},
+            {"tipo": "descanso", "etiqueta": "Descanso de muñecas y hombros"},
+            {"tipo": "foco_vertical", "etiqueta": "Técnica Handstand + Core"},
+            {"tipo": "descanso", "etiqueta": "Movilidad torácica"},
+            {"tipo": "fullbody", "etiqueta": "Full Body Desencadenado"},
+            {"tipo": "descanso", "etiqueta": "Descanso completo"},
+        ]
+    }
 }
 
 NIVELES_PREAJUSTE = {
@@ -242,7 +465,7 @@ SINONIMOS_BUSQUEDA = {
 }
 
 # ==============================================================================
-# 3. BIBLIOTECA AUTOMÁTICA DE FOTOS Y MOTOR DE EMPAREJAMIENTO POR CATEGORÍA
+# 4. BIBLIOTECA AUTOMÁTICA DE FOTOS Y EMPAREJAMIENTO EXACTO
 # ==============================================================================
 CARPETA_FOTOS_EXTRAIDAS = "fotos_ejercicios_extraidas"
 EXTENSIONES_IMG = (".jpg", ".jpeg", ".png", ".webp")
@@ -319,7 +542,6 @@ def buscar_foto_ejercicio(nombre_ejercicio, foto_archivo="", keyword="", patron=
                 return ruta
 
     prefijo_esperado = PREFIJOS_PATRON.get(normalizar_texto(patron), "")
-
     consulta_norm = normalizar_texto(f"{nombre_ejercicio} {keyword} {foto_archivo}")
     tokens_expandidos = [p for p in expandir_sinonimos(consulta_norm) if len(p) >= 2 and p not in STOPWORDS]
     if not tokens_expandidos:
@@ -368,7 +590,7 @@ def extraer_fotos_en_texto(texto_respuesta):
     return encontradas[:4]
 
 # ==============================================================================
-# 4. CONEXIÓN CON GOOGLE SHEETS (PERSISTENCIA REAL CON FALLBACK LOCAL)
+# 5. CONEXIÓN CON GOOGLE SHEETS (HISTORIAL + PROGRESIONES + PLAN_ACTIVO)
 # ==============================================================================
 @st.cache_resource
 def conectar_google_sheets():
@@ -387,15 +609,20 @@ def conectar_google_sheets():
         cliente = gspread.authorize(creds)
         libro = cliente.open_by_key(st.secrets["SHEET_ID"])
 
+        # Pestaña 1: Historial (con soporte retrocompatible para columna Recuperacion)
         try:
             ws_hist = libro.worksheet("Historial")
+            cabecera = ws_hist.row_values(1)
+            if cabecera and "Recuperacion" not in cabecera:
+                ws_hist.update_cell(1, len(cabecera) + 1, "Recuperacion")
         except gspread.WorksheetNotFound:
-            ws_hist = libro.add_worksheet(title="Historial", rows=1000, cols=8)
+            ws_hist = libro.add_worksheet(title="Historial", rows=1000, cols=10)
             ws_hist.append_row([
                 "Fecha", "Tipo_Sesion", "Titulo", "Duracion_min",
-                "RPE", "Series_Totales", "Notas", "Ejercicios_Resumen"
+                "RPE", "Series_Totales", "Notas", "Ejercicios_Resumen", "Recuperacion"
             ])
 
+        # Pestaña 2: Progresiones
         try:
             ws_prog = libro.worksheet("Progresiones")
         except gspread.WorksheetNotFound:
@@ -404,7 +631,21 @@ def conectar_google_sheets():
             for patron, lista in PROGRESIONES_LIBRO.items():
                 ws_prog.append_row([patron, 3, lista[2]["nombre"], date.today().isoformat()])
 
-        return {"historial": ws_hist, "progresiones": ws_prog}, "OK"
+        # Pestaña 3: Plan_Activo
+        try:
+            ws_plan = libro.worksheet("Plan_Activo")
+        except gspread.WorksheetNotFound:
+            ws_plan = libro.add_worksheet(title="Plan_Activo", rows=10, cols=5)
+            ws_plan.append_row(["Plan_Nombre", "Fecha_Inicio", "Dia_Actual", "Dias_Completados_JSON", "Actualizado"])
+            ws_plan.append_row([
+                "Plan Base Desencadenado (28 días)",
+                date.today().isoformat(),
+                1,
+                "[]",
+                date.today().isoformat()
+            ])
+
+        return {"historial": ws_hist, "progresiones": ws_prog, "plan": ws_plan}, "OK"
     except Exception as e:
         return None, f"Error conectando a Google Sheets: {e}"
 
@@ -430,7 +671,8 @@ def guardar_sesion_en_historial(registro_dict):
                 registro_dict["RPE"],
                 registro_dict["Series_Totales"],
                 registro_dict["Notas"],
-                registro_dict["Ejercicios_Resumen"]
+                registro_dict["Ejercicios_Resumen"],
+                registro_dict.get("Recuperacion", "Normal")
             ])
             return True, "✅ Sesión guardada permanentemente en Google Sheets."
         except Exception as e:
@@ -469,8 +711,53 @@ def guardar_progresiones(nuevos_niveles):
             return False, f"Error al guardar en Sheets: {e}"
     return True, "✅ Niveles actualizados en memoria local."
 
+def cargar_plan_activo():
+    default_plan = {
+        "Plan_Nombre": "Plan Base Desencadenado (28 días)",
+        "Fecha_Inicio": date.today().isoformat(),
+        "Dia_Actual": 1,
+        "Dias_Completados": []
+    }
+    if SHEETS_CONN and "plan" in SHEETS_CONN:
+        try:
+            filas = SHEETS_CONN["plan"].get_all_records()
+            if filas:
+                f = filas[0]
+                nombre = f.get("Plan_Nombre", default_plan["Plan_Nombre"])
+                if nombre not in PLANES_DESENCADENADO:
+                    nombre = default_plan["Plan_Nombre"]
+                dias_comp = json.loads(str(f.get("Dias_Completados_JSON", "[]") or "[]"))
+                return {
+                    "Plan_Nombre": nombre,
+                    "Fecha_Inicio": str(f.get("Fecha_Inicio", date.today().isoformat())),
+                    "Dia_Actual": max(1, int(f.get("Dia_Actual", 1))),
+                    "Dias_Completados": sorted(list(set(int(x) for x in dias_comp)))
+                }
+        except Exception:
+            pass
+    return st.session_state.get("plan_local", default_plan)
+
+def guardar_plan_activo(plan_dict):
+    st.session_state.plan_local = dict(plan_dict)
+    if SHEETS_CONN and "plan" in SHEETS_CONN:
+        try:
+            ws = SHEETS_CONN["plan"]
+            ws.clear()
+            ws.append_row(["Plan_Nombre", "Fecha_Inicio", "Dia_Actual", "Dias_Completados_JSON", "Actualizado"])
+            ws.append_row([
+                plan_dict["Plan_Nombre"],
+                plan_dict["Fecha_Inicio"],
+                int(plan_dict["Dia_Actual"]),
+                json.dumps(plan_dict["Dias_Completados"]),
+                date.today().isoformat()
+            ])
+            return True
+        except Exception:
+            return False
+    return True
+
 # ==============================================================================
-# 5. CRONÓMETRO NATIVO HTML/JS RESPONSIVE (100% VISIBLE EN MÓVIL)
+# 6. CRONÓMETRO NATIVO HTML/JS CON GUÍA POR VOZ (WEB SPEECH API es-ES)
 # ==============================================================================
 def renderizar_cronometro_nativo():
     html_timer = """
@@ -503,17 +790,18 @@ def renderizar_cronometro_nativo():
         }
         .title {
           font-weight: 800;
-          font-size: 0.86rem;
+          font-size: 0.85rem;
           letter-spacing: 0.4px;
           color: #E2E8F0;
         }
         .sound-btn {
           background: #0F172A;
           border: 1px solid #334155;
-          color: #CBD5E1;
+          color: #FDBA74;
           border-radius: 8px;
-          padding: 4px 8px;
+          padding: 5px 9px;
           font-size: 0.76rem;
+          font-weight: 700;
           cursor: pointer;
         }
         .mode-grid {
@@ -628,8 +916,8 @@ def renderizar_cronometro_nativo():
     <body>
       <div id="timer-app">
         <div class="header-row">
-          <div class="title">⏱️ CRONÓMETRO DE ENTRENO</div>
-          <button onclick="toggleSound()" id="btn-sound" class="sound-btn">🔊 Sonido</button>
+          <div class="title">⏱️ CRONÓMETRO GUIADO</div>
+          <button onclick="cycleAudioMode()" id="btn-sound" class="sound-btn">🗣️ Voz</button>
         </div>
 
         <div class="mode-grid">
@@ -673,7 +961,8 @@ def renderizar_cronometro_nativo():
       <script>
         let mode = 'rest';
         let running = false;
-        let soundOn = true;
+        // audioMode: 'voice' | 'beep' | 'mute'
+        let audioMode = 'voice';
         let timerId = null;
         let remaining = 90;
         let restSetting = 90;
@@ -682,13 +971,39 @@ def renderizar_cronometro_nativo():
         let isWork = true;
         let audioCtx = null;
 
-        function toggleSound() {
-          soundOn = !soundOn;
-          document.getElementById('btn-sound').textContent = soundOn ? '🔊 Sonido' : '🔇 Silencio';
+        function cycleAudioMode() {
+          const btn = document.getElementById('btn-sound');
+          if (audioMode === 'voice') {
+            audioMode = 'beep';
+            btn.textContent = '🔔 Pitido';
+            btn.style.color = '#38BDF8';
+          } else if (audioMode === 'beep') {
+            audioMode = 'mute';
+            btn.textContent = '🔇 Silencio';
+            btn.style.color = '#94A3B8';
+          } else {
+            audioMode = 'voice';
+            btn.textContent = '🗣️ Voz';
+            btn.style.color = '#FDBA74';
+            speak('Voz activada');
+          }
+        }
+
+        function speak(texto) {
+          if (audioMode !== 'voice') return;
+          try {
+            if ('speechSynthesis' in window) {
+              window.speechSynthesis.cancel();
+              const u = new SpeechSynthesisUtterance(texto);
+              u.lang = 'es-ES';
+              u.rate = 1.06;
+              window.speechSynthesis.speak(u);
+            }
+          } catch(e) {}
         }
 
         function beep(freq, duration, vol=0.22) {
-          if (!soundOn) return;
+          if (audioMode === 'mute') return;
           try {
             if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
             const osc = audioCtx.createOscillator();
@@ -776,10 +1091,14 @@ def renderizar_cronometro_nativo():
 
         function tick() {
           remaining--;
-          if (remaining > 0 && remaining <= 3) beep(660, 0.10, 0.16);
+          if (remaining > 0 && remaining <= 3) {
+            if (audioMode === 'voice') speak(String(remaining));
+            else beep(660, 0.10, 0.16);
+          }
           if (remaining <= 0) {
             if (mode === 'rest') {
-              beep(980, 0.35, 0.28);
+              beep(980, 0.30, 0.25);
+              speak('Descanso terminado, a por la siguiente serie');
               stopTimer();
               document.getElementById('phase-label').textContent = '✅ ¡A POR LA SIGUIENTE SERIE!';
               document.getElementById('phase-label').style.color = '#10B981';
@@ -790,7 +1109,8 @@ def renderizar_cronometro_nativo():
               const rSec = parseInt(document.getElementById('t-rest').value) || 10;
               if (isWork) {
                 if (currentRound >= totalRounds) {
-                  beep(1046, 0.5, 0.3);
+                  beep(1046, 0.45, 0.3);
+                  speak('Tabata completado, gran trabajo');
                   stopTimer();
                   document.getElementById('phase-label').textContent = '🏆 ¡TABATA COMPLETADO!';
                   document.getElementById('time-display').textContent = '00:00';
@@ -798,16 +1118,19 @@ def renderizar_cronometro_nativo():
                 }
                 isWork = false;
                 remaining = rSec;
-                beep(520, 0.25, 0.22);
+                beep(520, 0.22, 0.22);
+                speak('Descansa ' + rSec + ' segundos');
               } else {
                 currentRound++;
                 isWork = true;
                 remaining = wSec;
-                beep(880, 0.25, 0.25);
+                beep(880, 0.22, 0.25);
+                speak('Ronda ' + currentRound + ', trabaja');
               }
             } else if (mode === 'emom') {
               if (currentRound >= totalRounds) {
-                beep(1046, 0.5, 0.3);
+                beep(1046, 0.45, 0.3);
+                speak('Emom completado, enhorabuena');
                 stopTimer();
                 document.getElementById('phase-label').textContent = '🏆 ¡EMOM COMPLETADO!';
                 document.getElementById('time-display').textContent = '00:00';
@@ -815,7 +1138,8 @@ def renderizar_cronometro_nativo():
               }
               currentRound++;
               remaining = parseInt(document.getElementById('e-sec').value) || 60;
-              beep(880, 0.28, 0.25);
+              beep(880, 0.25, 0.25);
+              speak('Minuto ' + currentRound + ', vamos');
             }
           }
           updateUI();
@@ -827,6 +1151,8 @@ def renderizar_cronometro_nativo():
           } else {
             if (remaining <= 0) resetTimer();
             beep(880, 0.10, 0.16);
+            if (mode === 'tabata' && currentRound === 1 && isWork) speak('Empezamos, trabaja');
+            else if (mode === 'emom' && currentRound === 1) speak('Minuto uno, vamos');
             running = true;
             document.getElementById('btn-start').textContent = '⏸ Pausar';
             document.getElementById('btn-start').style.background = '#0284C7';
@@ -839,10 +1165,10 @@ def renderizar_cronometro_nativo():
     </body>
     </html>
     """
-    components.html(html_timer, height=325, scrolling=False)
+    components.html(html_timer, height=330, scrolling=False)
 
 # ==============================================================================
-# 6. MODELO GEMINI CON CATÁLOGO DE FOTOS INYECTADO
+# 7. MODELO GEMINI CON CATÁLOGO DE FOTOS INYECTADO
 # ==============================================================================
 genai.configure(api_key=st.secrets["GEMINI_API_KEY"])
 
@@ -866,7 +1192,7 @@ Los prefijos del catálogo corresponden exactamente a:
 PRINCIPIOS DEL MÉTODO DESENCADENADO:
 1. Trabaja los 5 patrones oficiales (Flexiones, Vertical, Dominadas, Sentadillas y Core) con sus 5 niveles oficiales N1-N5 y variantes.
 2. Sobrecarga progresiva por palanca, tempo controlado, pausas isométricas, descansos o densidad (EMOM / Tabata / Circuitos).
-3. Respeto articular: calentamiento de 3-5 min y adaptación inmediata ante molestias.
+3. Respeto articular: calentamiento de 3-5 min y adaptación inmediata ante molestias (Hombros, Muñecas, Rodillas, Lumbar).
 4. Tono directo, claro y práctico en español de España.
 """
 
@@ -878,12 +1204,14 @@ modelo = genai.GenerativeModel(
 )
 
 # ==============================================================================
-# 7. ESTADO DE SESIÓN Y SINCRONIZACIÓN AUTOMÁTICA DE NIVELES ENTRE PESTAÑAS
+# 8. ESTADO DE SESIÓN Y GENERADORES DE RUTINAS AUTO-REGULADAS (CHECK-IN + PLAN)
 # ==============================================================================
 if "historial_local" not in st.session_state:
     st.session_state.historial_local = []
 if "progresiones_local" not in st.session_state:
     st.session_state.progresiones_local = cargar_progresiones()
+if "plan_local" not in st.session_state:
+    st.session_state.plan_local = cargar_plan_activo()
 if "rutina_actual" not in st.session_state:
     st.session_state.rutina_actual = None
 if "checklist_series" not in st.session_state:
@@ -892,6 +1220,14 @@ if "reps_reales" not in st.session_state:
     st.session_state.reps_reales = {}
 if "chat_desencadenado" not in st.session_state:
     st.session_state.chat_desencadenado = []
+if "idx_guiado" not in st.session_state:
+    st.session_state.idx_guiado = 0
+if "ultimo_resumen_guardado" not in st.session_state:
+    st.session_state.ultimo_resumen_guardado = None
+if "checkin_sueno" not in st.session_state:
+    st.session_state.checkin_sueno = "🙂 Normal"
+if "checkin_molestias" not in st.session_state:
+    st.session_state.checkin_molestias = []
 
 def aplicar_preajuste_general():
     etiqueta = st.session_state.get("sel_nivel_general")
@@ -914,56 +1250,185 @@ def sincronizar_desde_progreso(patron):
     st.session_state[f"hoy_niv_{patron}"] = nuevo
     st.session_state["sel_nivel_general"] = "Personalizado (elegir por patrón)"
 
-def crear_rutina_rapida_fullbody():
+def aplicar_autoregulacion_checkin(ejercicios, sueno, articulaciones):
+    ajustados = []
+    ajuste_volumen = -1 if "Justo" in str(sueno) else 0
+    extra_descanso = 30 if "Justo" in str(sueno) else 0
+    mol = set(articulaciones or [])
+
+    for ej in ejercicios:
+        e = dict(ej)
+        patron = e.get("patron", "")
+        e["series"] = max(2, int(e.get("series", 3)) + ajuste_volumen)
+        e["descanso_seg"] = int(e.get("descanso_seg", 90)) + extra_descanso
+
+        # Adaptaciones articulares inteligentes
+        if "Muñecas" in mol and patron in ("Flexiones", "Vertical"):
+            if patron == "Flexiones":
+                e["nombre"] = "Fondos entre sillas (muñeca neutra)"
+                e["foto_archivo"] = "01_Flexion_Var_Fondos_Dips_2_Sillas.jpg"
+                e["clave_tecnica"] = "Agarre neutro para proteger muñecas; hombros abajo y pecho firme."
+            else:
+                e["clave_tecnica"] = "Usa puños cerrados o agarres neutros y evita hiperextensión de muñeca."
+        if "Hombros" in mol and patron == "Vertical":
+            e["nombre"] = "Flexión manos elevadas controlada (cuidado hombro)"
+            e["patron"] = "Flexiones"
+            e["foto_archivo"] = "01_Flexion_N1_Manos_Elevadas_Mesa.jpg"
+            e["clave_tecnica"] = "Codos a ~35° del torso, recorrido sin dolor y retracción escapular."
+        if "Rodillas" in mol and patron == "Sentadillas":
+            e["nombre"] = "Media sentadilla controlada con apoyo (cuidado rodilla)"
+            e["foto_archivo"] = "04_Sentadilla_N1_Media_Con_Apoyo_Silla.jpg"
+            e["clave_tecnica"] = "Baja solo hasta rango libre de dolor; empuja desde el talón y glúteo."
+        if "Lumbar" in mol and patron == "Core":
+            e["nombre"] = "Plancha isométrica / Bird-Dog (protección lumbar)"
+            e["foto_archivo"] = "05_Core_Var_Plancha_Isometrica.jpg"
+            e["reps_o_tiempo"] = "30-40s"
+            e["clave_tecnica"] = "Columna neutra, abdomen en tensión sin arquear la zona baja."
+
+        ajustados.append(e)
+    return ajustados
+
+def construir_rutina_directa(tipo_codigo, sueno="🙂 Normal", articulaciones=None, dia_plan=None):
     niv = st.session_state.progresiones_local
+    articulaciones = articulaciones or []
     fl = PROGRESIONES_LIBRO["Flexiones"][niv["Flexiones"] - 1]
     ve = PROGRESIONES_LIBRO["Vertical"][niv["Vertical"] - 1]
     do = PROGRESIONES_LIBRO["Dominadas"][niv["Dominadas"] - 1]
     se = PROGRESIONES_LIBRO["Sentadillas"][niv["Sentadillas"] - 1]
     co = PROGRESIONES_LIBRO["Core"][niv["Core"] - 1]
+
+    if tipo_codigo == "rescate":
+        fl_r = PROGRESIONES_LIBRO["Flexiones"][max(0, niv["Flexiones"] - 2)]
+        se_r = PROGRESIONES_LIBRO["Sentadillas"][max(0, niv["Sentadillas"] - 2)]
+        ej_base = [
+            {
+                "nombre": f"Suave: {se_r['nombre']}", "patron": "Sentadillas", "series": 2,
+                "reps_o_tiempo": "10 reps fluidas", "descanso_seg": 45,
+                "clave_tecnica": "Ritmo cómodo para lubricar caderas y rodillas sin fatiga.",
+                "foto_archivo": se_r["foto"], "foto_keyword": se_r["nombre"], "es_progresion_objetivo": False
+            },
+            {
+                "nombre": f"Suave: {fl_r['nombre']}", "patron": "Flexiones", "series": 2,
+                "reps_o_tiempo": "8-10 reps", "descanso_seg": 45,
+                "clave_tecnica": "Deja 3-4 reps en recámara; hoy el objetivo es mantener la racha.",
+                "foto_archivo": fl_r["foto"], "foto_keyword": fl_r["nombre"], "es_progresion_objetivo": False
+            },
+            {
+                "nombre": "Plancha isométrica o Bird-Dog", "patron": "Core", "series": 2,
+                "reps_o_tiempo": "30 seg", "descanso_seg": 45,
+                "clave_tecnica": "Respiración nasal lenta y abdomen firme.",
+                "foto_archivo": "05_Core_Var_Plancha_Isometrica.jpg", "foto_keyword": "plancha", "es_progresion_objetivo": False
+            }
+        ]
+        return {
+            "titulo": "🛟 Rescate de Racha Express (7 min)",
+            "resumen": "Micro-sesión sin material para mantener el hábito activo en días complicados.",
+            "tipo_sesion": "Rescate 7 min",
+            "duracion_estimada": 7,
+            "dia_plan": dia_plan,
+            "id_sesion": datetime.now().strftime("%H%M%S"),
+            "calentamiento": ["60s de movilidad suave de hombros, muñecas y cadera"],
+            "ejercicios": aplicar_autoregulacion_checkin(ej_base, "🙂 Normal", articulaciones),
+            "vuelta_calma": ["30s de respiración profunda y estiramiento de espalda"]
+        }
+
+    if tipo_codigo == "empuje_core":
+        titulo = "Empuje + Core Desencadenado"
+        resumen = "Fuerza de empuje horizontal y vertical combinada con estabilidad de core."
+        tipo_txt = "Empuje + Core"
+        dur = 30
+        ej_base = [
+            {"nombre": fl["nombre"], "patron": "Flexiones", "series": 4, "reps_o_tiempo": "6-12 reps", "descanso_seg": 90, "clave_tecnica": "Codos a ~45°, pecho hasta rozar el suelo y bloquea arriba.", "foto_archivo": fl["foto"], "foto_keyword": fl["nombre"], "es_progresion_objetivo": True},
+            {"nombre": ve["nombre"], "patron": "Vertical", "series": 4, "reps_o_tiempo": "5-8 reps / 30s", "descanso_seg": 105, "clave_tecnica": "Empuje activo con hombros lejos de las orejas.", "foto_archivo": ve["foto"], "foto_keyword": ve["nombre"], "es_progresion_objetivo": True},
+            {"nombre": "Flexión diamante / manos juntas", "patron": "Flexiones", "series": 3, "reps_o_tiempo": "6-10 reps", "descanso_seg": 75, "clave_tecnica": "Foco en tríceps y control en el descenso.", "foto_archivo": "01_Flexion_Var_Manos_Juntas_Diamante.jpg", "foto_keyword": "diamante", "es_progresion_objetivo": False},
+            {"nombre": co["nombre"], "patron": "Core", "series": 4, "reps_o_tiempo": "8-12 reps", "descanso_seg": 60, "clave_tecnica": "Sube controlado y frena el descenso sin balanceo.", "foto_archivo": co["foto"], "foto_keyword": co["nombre"], "es_progresion_objetivo": True},
+        ]
+    elif tipo_codigo == "tiron_pierna":
+        titulo = "Tirón + Pierna Desencadenado"
+        resumen = "Dominadas, remos horizontales y fuerza unilateral de piernas."
+        tipo_txt = "Tirón + Pierna"
+        dur = 35
+        ej_base = [
+            {"nombre": do["nombre"], "patron": "Dominadas", "series": 4, "reps_o_tiempo": "5-10 reps", "descanso_seg": 120, "clave_tecnica": "Deprime escápulas antes de doblar codos; baja en 2-3s.", "foto_archivo": do["foto"], "foto_keyword": do["nombre"], "es_progresion_objetivo": True},
+            {"nombre": se["nombre"], "patron": "Sentadillas", "series": 4, "reps_o_tiempo": "8-12 reps", "descanso_seg": 90, "clave_tecnica": "Rodilla alineada con el pie, torso estable.", "foto_archivo": se["foto"], "foto_keyword": se["nombre"], "es_progresion_objetivo": True},
+            {"nombre": "Dominada horizontal (barra / escoba / mesa)", "patron": "Dominadas", "series": 3, "reps_o_tiempo": "8-12 reps", "descanso_seg": 75, "clave_tecnica": "Cuerpo en tabla y lleva el pecho hacia la barra.", "foto_archivo": "03_Dominada_Var_Horizontal_Barra_Y_Escoba_Sillas.jpg", "foto_keyword": "horizontal", "es_progresion_objetivo": False},
+            {"nombre": "Sentadilla búlgara", "patron": "Sentadillas", "series": 3, "reps_o_tiempo": "8-10 reps/lado", "descanso_seg": 75, "clave_tecnica": "Empeine trasero apoyado suave, foco en glúteo y cuádriceps.", "foto_archivo": "04_Sentadilla_Var_Sentadilla_Bulgara.jpg", "foto_keyword": "bulgara", "es_progresion_objetivo": False},
+        ]
+    elif tipo_codigo == "foco_dominadas":
+        titulo = "Especial Dominadas y Tirón"
+        resumen = "Construye fuerza de tracción vertical, horizontal y control escapular."
+        tipo_txt = "Reto Dominadas"
+        dur = 30
+        ej_base = [
+            {"nombre": do["nombre"], "patron": "Dominadas", "series": 5, "reps_o_tiempo": "4-8 reps", "descanso_seg": 120, "clave_tecnica": "Calidad máxima en cada rep; para 1-2 antes del fallo.", "foto_archivo": do["foto"], "foto_keyword": do["nombre"], "es_progresion_objetivo": True},
+            {"nombre": "Dominada horizontal (barra / escoba)", "patron": "Dominadas", "series": 4, "reps_o_tiempo": "8-12 reps", "descanso_seg": 90, "clave_tecnica": "Pausa de 1 segundo arriba juntando escápulas.", "foto_archivo": "03_Dominada_Var_Horizontal_Barra_Y_Escoba_Sillas.jpg", "foto_keyword": "horizontal", "es_progresion_objetivo": False},
+            {"nombre": "Colgado activo y retracción escapular", "patron": "Dominadas", "series": 3, "reps_o_tiempo": "25-35s", "descanso_seg": 60, "clave_tecnica": "Hombros alejados de las orejas y abdomen firme.", "foto_archivo": "03_Dominada_N1_Colgarse_Activo_Y_Flexionado.jpg", "foto_keyword": "colgarse", "es_progresion_objetivo": False},
+            {"nombre": co["nombre"], "patron": "Core", "series": 3, "reps_o_tiempo": "8-10 reps", "descanso_seg": 60, "clave_tecnica": "Evita balancearte en la barra.", "foto_archivo": co["foto"], "foto_keyword": co["nombre"], "es_progresion_objetivo": True},
+        ]
+    elif tipo_codigo == "foco_core":
+        titulo = "Especial Core de Acero"
+        resumen = "Fuerza de flexión, anti-extensión y estabilidad lateral de tronco."
+        tipo_txt = "Reto Core"
+        dur = 25
+        ej_base = [
+            {"nombre": co["nombre"], "patron": "Core", "series": 4, "reps_o_tiempo": "8-12 reps", "descanso_seg": 75, "clave_tecnica": "Control absoluto en la fase excéntrica.", "foto_archivo": co["foto"], "foto_keyword": co["nombre"], "es_progresion_objetivo": True},
+            {"nombre": "Plancha isométrica estricta", "patron": "Core", "series": 3, "reps_o_tiempo": "40-60s", "descanso_seg": 60, "clave_tecnica": "Aprieta glúteos y empuja el suelo con los antebrazos.", "foto_archivo": "05_Core_Var_Plancha_Isometrica.jpg", "foto_keyword": "plancha", "es_progresion_objetivo": False},
+            {"nombre": "Plancha lateral", "patron": "Core", "series": 3, "reps_o_tiempo": "30s/lado", "descanso_seg": 45, "clave_tecnica": "Cadera alta y línea recta de hombro a tobillo.", "foto_archivo": "05_Core_Var_Plancha_Lateral.jpg", "foto_keyword": "plancha lateral", "es_progresion_objetivo": False},
+            {"nombre": "Bird-Dog (extensión cruzada)", "patron": "Core", "series": 3, "reps_o_tiempo": "8 reps/lado", "descanso_seg": 45, "clave_tecnica": "Pausa de 2s en extensión sin girar la pelvis.", "foto_archivo": "05_Core_Var_Flexion_SM_Bird_Dog.jpg", "foto_keyword": "bird dog", "es_progresion_objetivo": False},
+        ]
+    elif tipo_codigo == "foco_vertical":
+        titulo = "Especial Empuje Vertical y Pino"
+        resumen = "Fuerza de hombros en plano vertical y equilibrio corporal."
+        tipo_txt = "Reto Vertical"
+        dur = 30
+        ej_base = [
+            {"nombre": ve["nombre"], "patron": "Vertical", "series": 4, "reps_o_tiempo": "5-8 reps / 30s", "descanso_seg": 105, "clave_tecnica": "Empuja fuerte contra el suelo y bloquea codos arriba.", "foto_archivo": ve["foto"], "foto_keyword": ve["nombre"], "es_progresion_objetivo": True},
+            {"nombre": "Pino contra pared (estabilidad)", "patron": "Vertical", "series": 3, "reps_o_tiempo": "25-40s", "descanso_seg": 90, "clave_tecnica": "Presiona el suelo con las yemas de los dedos y abdomen en hollow.", "foto_archivo": "02_Vertical_N2_Sobre_Manos_Pino_Pared.jpg", "foto_keyword": "pino pared", "es_progresion_objetivo": False},
+            {"nombre": fl["nombre"], "patron": "Flexiones", "series": 3, "reps_o_tiempo": "8-10 reps", "descanso_seg": 75, "clave_tecnica": "Control escapular completo.", "foto_archivo": fl["foto"], "foto_keyword": fl["nombre"], "es_progresion_objetivo": True},
+            {"nombre": co["nombre"], "patron": "Core", "series": 3, "reps_o_tiempo": "8-12 reps", "descanso_seg": 60, "clave_tecnica": "Esencial para mantener la línea recta en el pino.", "foto_archivo": co["foto"], "foto_keyword": co["nombre"], "es_progresion_objetivo": True},
+        ]
+    elif tipo_codigo == "metabolico":
+        titulo = "Circuito Metabólico Desencadenado"
+        resumen = "Alta densidad cardiovascular combinando cuerpo completo y core (usa modo Tabata o EMOM)."
+        tipo_txt = "Metabólico"
+        dur = 20
+        ej_base = [
+            {"nombre": se["nombre"], "patron": "Sentadillas", "series": 4, "reps_o_tiempo": "12-15 reps", "descanso_seg": 45, "clave_tecnica": "Ritmo ágil manteniendo profundidad y rodillas estables.", "foto_archivo": se["foto"], "foto_keyword": se["nombre"], "es_progresion_objetivo": False},
+            {"nombre": fl["nombre"], "patron": "Flexiones", "series": 4, "reps_o_tiempo": "10-12 reps", "descanso_seg": 45, "clave_tecnica": "Técnica limpia sin hundir la cadera bajo fatiga.", "foto_archivo": fl["foto"], "foto_keyword": fl["nombre"], "es_progresion_objetivo": False},
+            {"nombre": "Burpees / Escaladores (Cuerpo Completo)", "patron": "Completo", "series": 4, "reps_o_tiempo": "30-40s", "descanso_seg": 45, "clave_tecnica": "Respira con ritmo constante y apoya firme las manos.", "foto_archivo": "", "foto_keyword": "burpee escalador", "es_progresion_objetivo": False},
+            {"nombre": "Plancha isométrica", "patron": "Core", "series": 3, "reps_o_tiempo": "40s", "descanso_seg": 45, "clave_tecnica": "Controla las pulsaciones respirando por la nariz.", "foto_archivo": "05_Core_Var_Plancha_Isometrica.jpg", "foto_keyword": "plancha", "es_progresion_objetivo": False},
+        ]
+    else:  # fullbody
+        titulo = "Full Body Desencadenado (5 Patrones)"
+        resumen = "Sesión completa con tus niveles oficiales N1–N5 en los 5 patrones del libro."
+        tipo_txt = "Fuerza Full Body"
+        dur = 35
+        ej_base = [
+            {"nombre": fl["nombre"], "patron": "Flexiones", "series": 4, "reps_o_tiempo": "6-12 reps", "descanso_seg": 90, "clave_tecnica": "Codos a ~45° del torso, glúteo y abdomen bloqueados como una tabla.", "foto_archivo": fl["foto"], "foto_keyword": fl["nombre"], "es_progresion_objetivo": True},
+            {"nombre": do["nombre"], "patron": "Dominadas", "series": 4, "reps_o_tiempo": "5-10 reps", "descanso_seg": 120, "clave_tecnica": "Inicia deprimiendo escápulas; baja controlado en 2-3 segundos.", "foto_archivo": do["foto"], "foto_keyword": do["nombre"], "es_progresion_objetivo": True},
+            {"nombre": se["nombre"], "patron": "Sentadillas", "series": 4, "reps_o_tiempo": "8-12 reps", "descanso_seg": 90, "clave_tecnica": "Rodilla alineada con el pie, pecho erguido y profundidad controlada.", "foto_archivo": se["foto"], "foto_keyword": se["nombre"], "es_progresion_objetivo": True},
+            {"nombre": ve["nombre"], "patron": "Vertical", "series": 3, "reps_o_tiempo": "5-8 reps / 30s", "descanso_seg": 90, "clave_tecnica": "Empuje activo con hombros lejos de las orejas y core firme.", "foto_archivo": ve["foto"], "foto_keyword": ve["nombre"], "es_progresion_objetivo": True},
+            {"nombre": co["nombre"], "patron": "Core", "series": 3, "reps_o_tiempo": "8-12 reps", "descanso_seg": 60, "clave_tecnica": "Controla el descenso sin balanceo y mantén la lumbar protegida.", "foto_archivo": co["foto"], "foto_keyword": co["nombre"], "es_progresion_objetivo": True},
+        ]
+
+    if "Justo" in str(sueno):
+        resumen += " (Auto-regulada: -1 serie y +30s descanso por recuperación justa)."
+    if articulaciones:
+        resumen += f" (Protección activa: {', '.join(articulaciones)})."
+
     return {
-        "titulo": "Full Body Desencadenado (Tus 5 Patrones)",
-        "resumen": "Sesión directa con tu nivel oficial N1–N5 en Flexiones, Vertical, Dominadas, Sentadillas y Core.",
-        "tipo_sesion": "Fuerza Full Body",
-        "duracion_estimada": 35,
+        "titulo": f"Día {dia_plan} · {titulo}" if dia_plan else titulo,
+        "resumen": resumen,
+        "tipo_sesion": tipo_txt,
+        "duracion_estimada": dur,
+        "dia_plan": dia_plan,
         "id_sesion": datetime.now().strftime("%H%M%S"),
         "calentamiento": [
             "Movilidad articular de muñecas, hombros y cadera (90s)",
             "10 retracciones escapulares + 10 sentadillas suaves al aire",
             "1 serie suave de aproximación del primer ejercicio"
         ],
-        "ejercicios": [
-            {
-                "nombre": fl["nombre"], "patron": "Flexiones", "series": 4,
-                "reps_o_tiempo": "6-12 reps", "descanso_seg": 90,
-                "clave_tecnica": "Codos a ~45° del torso, glúteo y abdomen bloqueados como una tabla.",
-                "foto_archivo": fl["foto"], "foto_keyword": fl["nombre"]
-            },
-            {
-                "nombre": do["nombre"], "patron": "Dominadas", "series": 4,
-                "reps_o_tiempo": "5-10 reps", "descanso_seg": 120,
-                "clave_tecnica": "Inicia deprimiendo escápulas; baja controlado en 2-3 segundos.",
-                "foto_archivo": do["foto"], "foto_keyword": do["nombre"]
-            },
-            {
-                "nombre": se["nombre"], "patron": "Sentadillas", "series": 4,
-                "reps_o_tiempo": "8-12 reps", "descanso_seg": 90,
-                "clave_tecnica": "Rodilla alineada con el pie, pecho erguido y profundidad controlada.",
-                "foto_archivo": se["foto"], "foto_keyword": se["nombre"]
-            },
-            {
-                "nombre": ve["nombre"], "patron": "Vertical", "series": 3,
-                "reps_o_tiempo": "5-8 reps / 30s", "descanso_seg": 90,
-                "clave_tecnica": "Empuje activo con hombros lejos de las orejas y core firme.",
-                "foto_archivo": ve["foto"], "foto_keyword": ve["nombre"]
-            },
-            {
-                "nombre": co["nombre"], "patron": "Core", "series": 3,
-                "reps_o_tiempo": "8-12 reps", "descanso_seg": 60,
-                "clave_tecnica": "Controla el descenso sin balanceo y mantén la lumbar protegida.",
-                "foto_archivo": co["foto"], "foto_keyword": co["nombre"]
-            }
-        ],
+        "ejercicios": aplicar_autoregulacion_checkin(ej_base, sueno, articulaciones),
         "vuelta_calma": [
             "Colgado pasivo en barra o estiramiento de pectoral en pared (45s)",
             "Estiramiento de flexores de cadera y respiración nasal profunda (60s)"
@@ -974,10 +1439,12 @@ def sustituir_ejercicio_con_ia(idx_ej):
     rutina = st.session_state.rutina_actual
     ej_actual = rutina["ejercicios"][idx_ej]
     otros = [e.get("nombre", "") for i, e in enumerate(rutina["ejercicios"]) if i != idx_ej]
+    mol = st.session_state.get("checkin_molestias", [])
     prompt_sub = f"""
 Sustituye este ejercicio de una rutina de "Desencadenado":
 - Ejercicio actual a cambiar: {ej_actual.get('nombre')} (Patrón: {ej_actual.get('patron')})
 - Ya están en la rutina (NO repetir): {', '.join(otros)}
+- Molestias articulares a respetar: {', '.join(mol) if mol else 'Ninguna'}
 - Catálogo exacto de fotos disponibles: [{LISTA_FOTOS_TXT}]
 
 Propón UNA alternativa o variante del mismo patrón del libro Desencadenado y devuelve SOLO este JSON:
@@ -989,7 +1456,8 @@ Propón UNA alternativa o variante del mismo patrón del libro Desencadenado y d
   "descanso_seg": {ej_actual.get('descanso_seg', 90)},
   "clave_tecnica": "1 consejo técnico preciso",
   "foto_archivo": "NOMBRE_EXACTO_DEL_ARCHIVO.jpg",
-  "foto_keyword": "palabra clave"
+  "foto_keyword": "palabra clave",
+  "es_progresion_objetivo": false
 }}
 """
     resp = modelo.generate_content(prompt_sub)
@@ -1000,144 +1468,288 @@ Propón UNA alternativa o variante del mismo patrón del libro Desencadenado y d
         st.session_state.checklist_series[f"ej_{idx_ej}"] = [False] * int(nuevo_ej.get("series", 3))
 
 # ==============================================================================
-# 8. FRAGMENTO INTERACTIVO DE TARJETAS
+# 9. CÁLCULO DE RACHAS Y CALENDARIO DE CONSISTENCIA (28 DÍAS)
 # ==============================================================================
+def calcular_metricas_adherencia(df_hist, meta_semanal=3):
+    fechas_map = {}
+    if not df_hist.empty and "Fecha" in df_hist.columns:
+        for _, row in df_hist.iterrows():
+            f_str = str(row.get("Fecha", ""))[:10]
+            try:
+                datetime.strptime(f_str, "%Y-%m-%d")
+            except Exception:
+                continue
+            rpe_v = pd.to_numeric(row.get("RPE", 6), errors="coerce")
+            rpe_v = int(rpe_v) if pd.notna(rpe_v) else 6
+            fechas_map[f_str] = max(fechas_map.get(f_str, 0), rpe_v)
+
+    hoy = date.today()
+    entrenos_7d = sum(1 for d_i in range(7) if (hoy - timedelta(days=d_i)).isoformat() in fechas_map)
+
+    lunes_actual = hoy - timedelta(days=hoy.weekday())
+    semanas_racha = 0
+    for w in range(0, 52):
+        ini_sem = lunes_actual - timedelta(days=7 * w)
+        cnt = sum(1 for d_i in range(7) if (ini_sem + timedelta(days=d_i)).isoformat() in fechas_map)
+        if w == 0:
+            if cnt >= meta_semanal:
+                semanas_racha += 1
+            elif cnt == 0:
+                continue
+        else:
+            if cnt >= meta_semanal:
+                semanas_racha += 1
+            else:
+                break
+
+    semana_estados = []
+    letras = ["L", "M", "X", "J", "V", "S", "D"]
+    for i in range(7):
+        d = lunes_actual + timedelta(days=i)
+        d_iso = d.isoformat()
+        if d_iso in fechas_map:
+            est = "done"
+        elif d == hoy:
+            est = "today"
+        else:
+            est = "pending"
+        semana_estados.append((letras[i], d.day, est))
+
+    return fechas_map, entrenos_7d, semanas_racha, semana_estados
+
+def renderizar_calendario_28_dias(fechas_map):
+    hoy = date.today()
+    lunes_actual = hoy - timedelta(days=hoy.weekday())
+    inicio_grid = lunes_actual - timedelta(days=21)
+
+    celdas = "".join([f"<div class='cal-head'>{d}</div>" for d in ["L", "M", "X", "J", "V", "S", "D"]])
+    for i in range(28):
+        d = inicio_grid + timedelta(days=i)
+        d_iso = d.isoformat()
+        rpe = fechas_map.get(d_iso, 0)
+        clases = ["cal-cell"]
+        if rpe >= 8:
+            clases.append("lvl3")
+        elif rpe >= 5:
+            clases.append("lvl2")
+        elif rpe > 0:
+            clases.append("lvl1")
+        if d == hoy:
+            clases.append("is-today")
+        etiqueta = f"{d.day}" + (" 🔥" if rpe > 0 else "")
+        celdas += f"<div class='{' '.join(clases)}' title='{d_iso} (RPE {rpe})'>{etiqueta}</div>"
+
+    st.markdown(f"<div class='cal-grid'>{celdas}</div>", unsafe_allow_html=True)
+    st.caption("🟩 Suave / Rescate (RPE 1–4) · 🟧 Fuerza (RPE 5–7) · 🟥 Alta intensidad (RPE 8–10) · 🔵 Borde azul = Hoy")
+
+# ==============================================================================
+# 10. FRAGMENTO INTERACTIVO DE TARJETAS (VISTA LISTA + MODO GUIADO 1-A-1)
+# ==============================================================================
+def _renderizar_una_tarjeta(ej, idx, id_sesion, mostrar_fotos_cards, usa_pills, num_total_ej):
+    num_series = int(ej.get("series", 3))
+    ej_key = f"ej_{idx}"
+    if ej_key not in st.session_state.checklist_series or len(st.session_state.checklist_series[ej_key]) != num_series:
+        st.session_state.checklist_series[ej_key] = [False] * num_series
+
+    estados = st.session_state.checklist_series[ej_key]
+    completado_ej = all(estados)
+    clase_extra = " exercise-card-done" if completado_ej else ""
+
+    nombre = ej.get("nombre", f"Ejercicio {idx+1}")
+    patron = ej.get("patron", "General")
+    reps = ej.get("reps_o_tiempo", "8-12 reps")
+    descanso = ej.get("descanso_seg", 90)
+    clave = ej.get("clave_tecnica", "Control total en bajada y abdomen firme.")
+    ruta_foto = buscar_foto_ejercicio(
+        nombre,
+        foto_archivo=ej.get("foto_archivo", ""),
+        keyword=ej.get("foto_keyword", ""),
+        patron=patron
+    )
+
+    if ruta_foto and mostrar_fotos_cards:
+        col_info, col_img = st.columns([1.75, 1.0])
+    else:
+        col_info, col_img = st.container(), None
+
+    with col_info:
+        st.markdown(
+            f"""
+            <div class="exercise-card{clase_extra}">
+              <div class="exercise-title">{'✅ ' if completado_ej else ''}{idx+1}/{num_total_ej} · {nombre}</div>
+              <div class="badge-row">
+                <span class="pill pill-accent">{patron}</span>
+                <span class="pill">🔁 {num_series} × {reps}</span>
+                <span class="pill">⏱️ {descanso}s</span>
+              </div>
+              <div class="cue-box">💡 <strong>Técnica:</strong> {clave}</div>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
+
+        opciones_series = [f"S{s+1}" for s in range(num_series)]
+        pre_sel = [f"S{s+1}" for s, v in enumerate(estados) if v]
+        if usa_pills:
+            marcadas = st.pills(
+                "Series completadas",
+                options=opciones_series,
+                default=pre_sel,
+                selection_mode="multi",
+                label_visibility="collapsed",
+                key=f"pills_{idx}_{id_sesion}_{nombre}"
+            ) or []
+            st.session_state.checklist_series[ej_key] = [(f"S{s+1}" in marcadas) for s in range(num_series)]
+        else:
+            cols_s = st.columns(min(num_series, 5))
+            for s_i in range(num_series):
+                with cols_s[s_i % 5]:
+                    m = st.checkbox(f"S{s_i+1}", value=estados[s_i], key=f"chk_{idx}_{s_i}_{id_sesion}")
+                    st.session_state.checklist_series[ej_key][s_i] = m
+
+        c_rep, c_sub = st.columns([2.1, 1.0])
+        with c_rep:
+            st.session_state.reps_reales[ej_key] = st.text_input(
+                "Marca real",
+                value=st.session_state.reps_reales.get(ej_key, ""),
+                placeholder="Reps/seg reales (ej: 8-8-7-6)",
+                label_visibility="collapsed",
+                key=f"rep_in_{idx}_{id_sesion}_{nombre}"
+            )
+        with c_sub:
+            if st.button("🔄 Cambiar", key=f"swap_{idx}_{id_sesion}", use_container_width=True):
+                with st.spinner("Buscando alternativa..."):
+                    try:
+                        sustituir_ejercicio_con_ia(idx)
+                        st.rerun(scope="fragment")
+                    except Exception as e:
+                        st.error(f"Error cambiando ejercicio: {e}")
+
+    if col_img is not None and ruta_foto:
+        with col_img:
+            st.image(ruta_foto, caption=os.path.basename(ruta_foto), use_container_width=True)
+
 @st.fragment
 def renderizar_tarjetas_rutina():
     rutina = st.session_state.rutina_actual
     if not rutina:
         return
 
-    c_tit, c_tog = st.columns([2.2, 1.0])
-    with c_tit:
-        st.markdown(f"### 🎯 {rutina.get('titulo', 'Sesión Desencadenado')}")
-    with c_tog:
-        mostrar_fotos_cards = st.toggle("🖼️ Fotos", value=True, key="toggle_fotos_cards")
-
+    st.markdown(f"### 🎯 {rutina.get('titulo', 'Sesión Desencadenado')}")
     if rutina.get("resumen"):
         st.caption(rutina["resumen"])
 
-    if rutina.get("calentamiento"):
-        with st.expander("🔥 Calentamiento (3-5 min)", expanded=False):
+    # Controles del Workout Player (Guiado 1 a 1 vs Lista + Toggles)
+    c_m1, c_m2, c_m3, c_m4 = st.columns([1.4, 0.85, 0.85, 0.85])
+    with c_m1:
+        modo_vista = st.radio(
+            "Modo de entrenamiento",
+            ["▶️ Guiado (1 a 1)", "📋 Lista completa"],
+            horizontal=True,
+            label_visibility="collapsed",
+            key="radio_modo_vista"
+        )
+    with c_m2:
+        mostrar_cal = st.toggle("🔥 Calent.", value=True, key="tog_cal")
+    with c_m3:
+        mostrar_vuelta = st.toggle("🧘 Estir.", value=True, key="tog_vuelta")
+    with c_m4:
+        mostrar_fotos_cards = st.toggle("🖼️ Fotos", value=True, key="toggle_fotos_cards")
+
+    if mostrar_cal and rutina.get("calentamiento"):
+        with st.expander("🔥 Calentamiento y Activación (3-5 min)", expanded=False):
             for paso in rutina["calentamiento"]:
                 st.markdown(f"- {paso}")
 
     ejercicios = rutina.get("ejercicios", [])
-    series_plan_total = 0
+    if not ejercicios:
+        return
+
+    id_sesion = rutina.get("id_sesion", "0")
     usa_pills = hasattr(st, "pills")
+    series_plan_total = sum(int(e.get("series", 3)) for e in ejercicios)
 
-    for idx, ej in enumerate(ejercicios):
-        num_series = int(ej.get("series", 3))
-        series_plan_total += num_series
-        ej_key = f"ej_{idx}"
-        if ej_key not in st.session_state.checklist_series or len(st.session_state.checklist_series[ej_key]) != num_series:
-            st.session_state.checklist_series[ej_key] = [False] * num_series
+    if "Guiado" in modo_vista:
+        idx_act = max(0, min(st.session_state.idx_guiado, len(ejercicios) - 1))
+        st.session_state.idx_guiado = idx_act
 
-        estados = st.session_state.checklist_series[ej_key]
-        completado_ej = all(estados)
-        clase_extra = " exercise-card-done" if completado_ej else ""
+        _renderizar_una_tarjeta(ejercicios[idx_act], idx_act, id_sesion, mostrar_fotos_cards, usa_pills, len(ejercicios))
 
-        nombre = ej.get("nombre", f"Ejercicio {idx+1}")
-        patron = ej.get("patron", "General")
-        reps = ej.get("reps_o_tiempo", "8-12 reps")
-        descanso = ej.get("descanso_seg", 90)
-        clave = ej.get("clave_tecnica", "Control total en bajada y abdomen firme.")
-        ruta_foto = buscar_foto_ejercicio(
-            nombre,
-            foto_archivo=ej.get("foto_archivo", ""),
-            keyword=ej.get("foto_keyword", ""),
-            patron=patron
-        )
-
-        if ruta_foto and mostrar_fotos_cards:
-            col_info, col_img = st.columns([1.8, 1.0])
-        else:
-            col_info, col_img = st.container(), None
-
-        with col_info:
+        if idx_act < len(ejercicios) - 1:
+            sig_ej = ejercicios[idx_act + 1]
             st.markdown(
-                f"""
-                <div class="exercise-card{clase_extra}">
-                  <div class="exercise-title">{'✅ ' if completado_ej else ''}{idx+1}. {nombre}</div>
-                  <div class="badge-row">
-                    <span class="pill pill-accent">{patron}</span>
-                    <span class="pill">🔁 {num_series} × {reps}</span>
-                    <span class="pill">⏱️ {descanso}s</span>
-                  </div>
-                  <div class="cue-box">💡 <strong>Técnica:</strong> {clave}</div>
-                </div>
-                """,
+                f"<div class='next-up-bar'>⏭️ <strong>A continuación:</strong> {sig_ej.get('nombre')} "
+                f"({sig_ej.get('series', 3)} × {sig_ej.get('reps_o_tiempo', '')})</div>",
+                unsafe_allow_html=True
+            )
+        else:
+            st.markdown(
+                "<div class='next-up-bar'>🏁 <strong>Último ejercicio de la sesión.</strong> ¡Remátalo y guarda tu progreso!</div>",
                 unsafe_allow_html=True
             )
 
-            opciones_series = [f"S{s+1}" for s in range(num_series)]
-            pre_sel = [f"S{s+1}" for s, v in enumerate(estados) if v]
-            if usa_pills:
-                marcadas = st.pills(
-                    "Series completadas",
-                    options=opciones_series,
-                    default=pre_sel,
-                    selection_mode="multi",
-                    label_visibility="collapsed",
-                    key=f"pills_{idx}_{rutina.get('id_sesion', '0')}_{nombre}"
-                )
-                st.session_state.checklist_series[ej_key] = [(f"S{s+1}" in marcadas) for s in range(num_series)]
-            else:
-                cols_s = st.columns(min(num_series, 5))
-                for s_i in range(num_series):
-                    with cols_s[s_i % 5]:
-                        m = st.checkbox(f"S{s_i+1}", value=estados[s_i], key=f"chk_{idx}_{s_i}_{rutina.get('id_sesion', '0')}")
-                        st.session_state.checklist_series[ej_key][s_i] = m
-
-            c_rep, c_sub = st.columns([2.2, 1.0])
-            with c_rep:
-                st.session_state.reps_reales[ej_key] = st.text_input(
-                    "Marca real",
-                    value=st.session_state.reps_reales.get(ej_key, ""),
-                    placeholder="Reps/seg reales (ej: 8-8-7-6)",
-                    label_visibility="collapsed",
-                    key=f"rep_in_{idx}_{rutina.get('id_sesion', '0')}_{nombre}"
-                )
-            with c_sub:
-                if st.button("🔄 Cambiar", key=f"swap_{idx}_{rutina.get('id_sesion', '0')}", use_container_width=True):
-                    with st.spinner("Buscando alternativa..."):
-                        try:
-                            sustituir_ejercicio_con_ia(idx)
-                            st.rerun(scope="fragment")
-                        except Exception as e:
-                            st.error(f"Error cambiando ejercicio: {e}")
-
-        if col_img is not None and ruta_foto:
-            with col_img:
-                st.image(ruta_foto, caption=os.path.basename(ruta_foto), use_container_width=True)
-
-        st.markdown("<div style='height:6px;'></div>", unsafe_allow_html=True)
+        b_prev, b_pos, b_next = st.columns([1, 1, 1])
+        with b_prev:
+            if st.button("⬅️ Anterior", disabled=(idx_act == 0), use_container_width=True, key="btn_guiado_prev"):
+                st.session_state.idx_guiado = max(0, idx_act - 1)
+                st.rerun(scope="fragment")
+        with b_pos:
+            st.markdown(
+                f"<div style='text-align:center; padding-top:10px; font-weight:700; color:#94A3B8;'>Ejercicio {idx_act+1} de {len(ejercicios)}</div>",
+                unsafe_allow_html=True
+            )
+        with b_next:
+            if st.button("Siguiente ➡️", disabled=(idx_act >= len(ejercicios) - 1), use_container_width=True, key="btn_guiado_next"):
+                st.session_state.idx_guiado = min(len(ejercicios) - 1, idx_act + 1)
+                st.rerun(scope="fragment")
+    else:
+        for idx, ej in enumerate(ejercicios):
+            _renderizar_una_tarjeta(ej, idx, id_sesion, mostrar_fotos_cards, usa_pills, len(ejercicios))
+            st.markdown("<div style='height:6px;'></div>", unsafe_allow_html=True)
 
     series_hechas_vivo = sum(sum(st.session_state.checklist_series.get(f"ej_{i}", [])) for i in range(len(ejercicios)))
     progreso = (series_hechas_vivo / series_plan_total) if series_plan_total > 0 else 0.0
-    st.progress(progreso, text=f"Progreso: {series_hechas_vivo} / {series_plan_total} series ({int(progreso*100)}%)")
+    st.progress(progreso, text=f"Progreso de sesión: {series_hechas_vivo} / {series_plan_total} series ({int(progreso*100)}%)")
 
-    if rutina.get("vuelta_calma"):
+    if mostrar_vuelta and rutina.get("vuelta_calma"):
         with st.expander("🧘 Vuelta a la calma", expanded=False):
             for paso in rutina["vuelta_calma"]:
                 st.markdown(f"- {paso}")
 
     st.markdown("---")
-    st.markdown("#### 💾 Guardar Sesión")
+    st.markdown("#### 💾 Finalizar y Guardar Sesión")
     c_dur, c_rpe = st.columns(2)
     with c_dur:
         dur_real = st.number_input("Duración (min)", 5, 120, int(rutina.get("duracion_estimada", 30)), step=5)
     with c_rpe:
         rpe_real = st.slider("Esfuerzo (RPE 1-10)", 1, 10, 7)
-    notas_fin = st.text_input("Sensaciones hoy", placeholder="Ej: Buena energía, hombro sin molestia")
+    notas_fin = st.text_input("Sensaciones hoy", placeholder="Ej: Buena energía, control limpio en la bajada")
 
     if st.button("💾 Guardar Entreno en Historial", type="primary", use_container_width=True):
         partes_ej = []
+        candidatos_subida = []
         for i, e in enumerate(ejercicios):
+            total_s = int(e.get("series", 3))
             hechas = sum(st.session_state.checklist_series.get(f"ej_{i}", []))
             marca = st.session_state.reps_reales.get(f"ej_{i}", "").strip()
             detalle = marca if marca else e.get("reps_o_tiempo", "")
-            partes_ej.append(f"{e.get('nombre')} ({hechas}/{e.get('series', 3)} · {detalle})")
+            partes_ej.append(f"{e.get('nombre')} ({hechas}/{total_s} · {detalle})")
+
+            # Detector de Auto-Subida de Nivel (100% series + RPE <= 7 + nivel < 5)
+            pat = e.get("patron", "")
+            if pat in PROGRESIONES_LIBRO and hechas >= total_s and total_s > 0 and rpe_real <= 7:
+                niv_act = int(st.session_state.progresiones_local.get(pat, 3))
+                if niv_act < 5 and pat not in [c["patron"] for c in candidatos_subida]:
+                    candidatos_subida.append({
+                        "patron": pat,
+                        "nivel_actual": niv_act,
+                        "nivel_siguiente": niv_act + 1,
+                        "nuevo_nombre": PROGRESIONES_LIBRO[pat][niv_act]["nombre"]
+                    })
+
+        sueno_act = st.session_state.get("checkin_sueno", "🙂 Normal")
+        mol_act = st.session_state.get("checkin_molestias", [])
+        recup_str = f"{sueno_act}" + (f" | Molestias: {', '.join(mol_act)}" if mol_act else "")
 
         registro = {
             "Fecha": datetime.now().strftime("%Y-%m-%d %H:%M"),
@@ -1147,23 +1759,50 @@ def renderizar_tarjetas_rutina():
             "RPE": int(rpe_real),
             "Series_Totales": int(series_hechas_vivo),
             "Notas": notas_fin,
-            "Ejercicios_Resumen": " | ".join(partes_ej)
+            "Ejercicios_Resumen": " | ".join(partes_ej),
+            "Recuperacion": recup_str
         }
         ok, msg = guardar_sesion_en_historial(registro)
-        if ok:
-            st.success(msg)
-        else:
-            st.warning(msg)
+
+        # Marcar día del plan como completado y avanzar automáticamente
+        dia_p = rutina.get("dia_plan")
+        plan_act = st.session_state.plan_local
+        if dia_p:
+            if dia_p not in plan_act["Dias_Completados"]:
+                plan_act["Dias_Completados"].append(int(dia_p))
+                plan_act["Dias_Completados"] = sorted(plan_act["Dias_Completados"])
+            dur_plan = PLANES_DESENCADENADO[plan_act["Plan_Nombre"]]["duracion_dias"]
+            if dia_p >= plan_act["Dia_Actual"] and plan_act["Dia_Actual"] < dur_plan:
+                plan_act["Dia_Actual"] = int(dia_p) + 1
+            guardar_plan_activo(plan_act)
+
+        st.session_state.ultimo_resumen_guardado = {
+            "ok": ok,
+            "msg": msg,
+            "titulo": registro["Titulo"],
+            "duracion": dur_real,
+            "series": series_hechas_vivo,
+            "rpe": rpe_real,
+            "candidatos_subida": candidatos_subida
+        }
+        st.rerun()
 
 # ==============================================================================
-# 9. CABECERA Y NAVEGACIÓN DE 4 PESTAÑAS CORTAS
+# 11. CABECERA Y NAVEGACIÓN PRINCIPAL (4 PESTAÑAS CORTAS)
 # ==============================================================================
-col_head, col_stat = st.columns([2.5, 1.2])
+df_hist_global = cargar_historial()
+plan_actual = st.session_state.plan_local
+meta_plan = PLANES_DESENCADENADO[plan_actual["Plan_Nombre"]]["meta_semanal"]
+fechas_map_global, entrenos_7d_global, racha_sem_global, semana_estados_global = calcular_metricas_adherencia(
+    df_hist_global, meta_semanal=meta_plan
+)
+
+col_head, col_stat = st.columns([2.4, 1.3])
 with col_head:
     st.title("🔥 Desencadenado")
 with col_stat:
     estado_txt = "🟢 Sheets OK" if SHEETS_CONN else "🟡 Local"
-    st.caption(f"{estado_txt} · 📸 {len(FOTOS_DISPONIBLES)} fotos")
+    st.caption(f"{estado_txt} · 📸 {len(FOTOS_DISPONIBLES)} fotos · 🔥 {entrenos_7d_global}/{meta_plan} sem")
 
 tab_entreno, tab_progreso, tab_galeria, tab_coach = st.tabs([
     "🏋️ Hoy",
@@ -1173,48 +1812,179 @@ tab_entreno, tab_progreso, tab_galeria, tab_coach = st.tabs([
 ])
 
 # ==============================================================================
-# PESTAÑA 1: ENTRENO DE HOY (CON SELECTOR DE NIVEL INTEGRADO)
+# PESTAÑA 1: ENTRENO DE HOY (PLAN 28D + CHECK-IN + CRONÓMETRO + PLAYER)
 # ==============================================================================
 with tab_entreno:
-    expandir_config = st.session_state.rutina_actual is None
+    # 1) Tarjeta Post-Entreno y Detector de Auto-Subida de Nivel
+    resumen_g = st.session_state.ultimo_resumen_guardado
+    if resumen_g:
+        st.markdown(
+            f"""
+            <div class="summary-card">
+              <div style="font-size:1.05rem; font-weight:800; color:#6EE7B7;">🎉 ¡Entreno Completado y Guardado!</div>
+              <div style="font-size:0.88rem; color:#E2E8F0; margin-top:4px;">
+                <strong>{resumen_g['titulo']}</strong> · ⏱️ {resumen_g['duracion']} min · 🔁 {resumen_g['series']} series · RPE {resumen_g['rpe']}/10
+              </div>
+              <div style="font-size:0.80rem; color:#A7F3D0; margin-top:4px;">{resumen_g['msg']}</div>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
+        if resumen_g.get("candidatos_subida"):
+            st.markdown("##### 🚀 Progresiones listas para subir de nivel (100% series con RPE ≤ 7):")
+            cols_up = st.columns(min(len(resumen_g["candidatos_subida"]), 3))
+            for i_u, cand in enumerate(resumen_g["candidatos_subida"]):
+                with cols_up[i_u % 3]:
+                    if st.button(
+                        f"⬆️ Subir {cand['patron']} a N{cand['nivel_siguiente']}",
+                        key=f"btn_lvlup_{cand['patron']}",
+                        use_container_width=True
+                    ):
+                        pat_u = cand["patron"]
+                        nv_u = cand["nivel_siguiente"]
+                        st.session_state.progresiones_local[pat_u] = nv_u
+                        st.session_state[f"hoy_niv_{pat_u}"] = nv_u
+                        st.session_state[f"slider_prog_{pat_u}"] = nv_u
+                        guardar_progresiones(st.session_state.progresiones_local)
+                        st.session_state.ultimo_resumen_guardado["candidatos_subida"] = [
+                            c for c in resumen_g["candidatos_subida"] if c["patron"] != pat_u
+                        ]
+                        st.toast(f"🎉 ¡{pat_u} actualizado a {cand['nuevo_nombre']}!")
+                        st.rerun()
 
-    with st.expander("⚙️ Configurar / Generar nueva rutina", expanded=expandir_config):
-        c1, c2 = st.columns(2)
-        with c1:
-            tipo_sesion = st.selectbox(
-                "Formato",
-                [
-                    "Fuerza Full Body",
-                    "Empuje (Flexiones + Vertical) + Core",
-                    "Tirón (Dominadas) + Sentadillas",
-                    "Circuito Metabólico (06_Completo)",
-                    "Tabata / HIIT Express",
-                    "Movilidad y Handstand"
-                ]
+        if st.button("✖️ Cerrar resumen", key="btn_close_summary"):
+            st.session_state.ultimo_resumen_guardado = None
+            st.rerun()
+
+    # 2) Banner del Plan Activo (21-28 días) + Barra visual semanal L-D
+    info_plan = PLANES_DESENCADENADO[plan_actual["Plan_Nombre"]]
+    dur_total_plan = info_plan["duracion_dias"]
+    dia_act = min(plan_actual["Dia_Actual"], dur_total_plan)
+    ciclo = info_plan["ciclo_semanal"]
+    sesion_del_dia = ciclo[(dia_act - 1) % len(ciclo)]
+    comp_count = len(plan_actual["Dias_Completados"])
+
+    chips_semana = "".join([
+        f"<div class='day-chip {est}'>{letra}<br>{num}{'✓' if est=='done' else ''}</div>"
+        for letra, num, est in semana_estados_global
+    ])
+
+    st.markdown(
+        f"""
+        <div class="plan-banner">
+          <div class="plan-header">
+            <div>
+              <div class="plan-title">🗓️ {plan_actual['Plan_Nombre']}</div>
+              <div class="plan-sub">Toca hoy: <strong>{sesion_del_dia['etiqueta']}</strong> ({comp_count}/{dur_total_plan} días completados)</div>
+            </div>
+            <div class="plan-badge">Día {dia_act} / {dur_total_plan}</div>
+          </div>
+          <div class="week-strip">{chips_semana}</div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    # 3) Micro Check-in de 2 toques (Sueño + Articulaciones)
+    usa_pills_top = hasattr(st, "pills")
+    c_chk1, c_chk2 = st.columns([1.0, 1.4])
+    with c_chk1:
+        if usa_pills_top:
+            s_val = st.pills(
+                "Recuperación / Sueño hoy",
+                options=["😴 Justo", "🙂 Normal", "⚡ A tope"],
+                default=st.session_state.checkin_sueno,
+                selection_mode="single",
+                key="pills_sueno"
             )
-            duracion = st.slider("Tiempo (min)", 10, 60, 30, step=5)
-        with c2:
-            energia = st.select_slider(
-                "Energía hoy",
-                options=["Baja", "Media", "Alta", "A tope"],
-                value="Alta"
+            st.session_state.checkin_sueno = s_val or "🙂 Normal"
+        else:
+            st.session_state.checkin_sueno = st.select_slider(
+                "Recuperación / Sueño hoy",
+                options=["😴 Justo", "🙂 Normal", "⚡ A tope"],
+                value=st.session_state.checkin_sueno
             )
-            material = st.multiselect(
-                "Material",
-                ["Solo suelo", "Barra dominadas", "Sillas / Mesa", "Balón / Rueda", "Bandas"],
-                default=["Solo suelo", "Barra dominadas"]
+    with c_chk2:
+        if usa_pills_top:
+            m_val = st.pills(
+                "¿Alguna molestia articular hoy?",
+                options=["Hombros", "Muñecas", "Rodillas", "Lumbar"],
+                default=st.session_state.checkin_molestias,
+                selection_mode="multi",
+                key="pills_molestias"
+            )
+            st.session_state.checkin_molestias = m_val or []
+        else:
+            st.session_state.checkin_molestias = st.multiselect(
+                "¿Alguna molestia articular hoy?",
+                ["Hombros", "Muñecas", "Rodillas", "Lumbar"],
+                default=st.session_state.checkin_molestias
             )
 
-        # ---- SELECTOR DE NIVEL DIRECTAMENTE EN LA CONFIGURACIÓN DE RUTINA ----
-        st.markdown("##### 🎯 Nivel actual (N1–N5 de *Desencadenado*)")
+    # Botonera principal de 1 toque (Empezar Día del Plan + Rescate 7 min)
+    b_plan, b_rescate = st.columns([1.65, 1.0])
+    with b_plan:
+        etiqueta_btn_plan = f"▶ Empezar Día {dia_act}: {sesion_del_dia['etiqueta']}"
+        if st.button(etiqueta_btn_plan, type="primary", use_container_width=True):
+            tipo_c = sesion_del_dia["tipo"]
+            if tipo_c == "descanso":
+                tipo_c = "rescate"
+            st.session_state.rutina_actual = construir_rutina_directa(
+                tipo_c,
+                sueno=st.session_state.checkin_sueno,
+                articulaciones=st.session_state.checkin_molestias,
+                dia_plan=dia_act
+            )
+            st.session_state.checklist_series = {}
+            st.session_state.reps_reales = {}
+            st.session_state.idx_guiado = 0
+            st.session_state.ultimo_resumen_guardado = None
+            st.rerun()
+    with b_rescate:
+        if st.button("🛟 Rescate 7 min", use_container_width=True, help="Micro-sesión suave sin material para no romper tu racha en días complicados"):
+            st.session_state.rutina_actual = construir_rutina_directa(
+                "rescate",
+                sueno=st.session_state.checkin_sueno,
+                articulaciones=st.session_state.checkin_molestias,
+                dia_plan=dia_act
+            )
+            st.session_state.checklist_series = {}
+            st.session_state.reps_reales = {}
+            st.session_state.idx_guiado = 0
+            st.session_state.ultimo_resumen_guardado = None
+            st.rerun()
+
+    # 4) Panel desplegable para cambiar de Plan, ajustar niveles N1-N5 o generar con IA a medida
+    with st.expander("⚙️ Cambiar Plan, Ajustar Niveles N1–N5 o Generar con IA", expanded=False):
+        c_p1, c_p2 = st.columns([1.8, 1.0])
+        with c_p1:
+            nuevo_plan_sel = st.selectbox(
+                "Plan / Reto Activo",
+                list(PLANES_DESENCADENADO.keys()),
+                index=list(PLANES_DESENCADENADO.keys()).index(plan_actual["Plan_Nombre"])
+            )
+            st.caption(PLANES_DESENCADENADO[nuevo_plan_sel]["descripcion"])
+        with c_p2:
+            st.write("")
+            if st.button("🔄 Activar / Reiniciar Plan", use_container_width=True):
+                nuevo_p = {
+                    "Plan_Nombre": nuevo_plan_sel,
+                    "Fecha_Inicio": date.today().isoformat(),
+                    "Dia_Actual": 1,
+                    "Dias_Completados": []
+                }
+                guardar_plan_activo(nuevo_p)
+                st.session_state.rutina_actual = None
+                st.toast(f"Plan activado: {nuevo_plan_sel}")
+                st.rerun()
+
+        st.markdown("##### 🎯 Niveles actuales (N1–N5 de *Desencadenado*)")
         st.selectbox(
             "Preajuste rápido de nivel",
             list(NIVELES_PREAJUSTE.keys()),
             key="sel_nivel_general",
-            on_change=aplicar_preajuste_general,
-            help="Elige un nivel global N1–N5 para ajustar todos los patrones a la vez, o afina cada patrón individualmente abajo."
+            on_change=aplicar_preajuste_general
         )
-
         cols_niv = st.columns(5)
         for idx_p, (patron, lista_ej) in enumerate(PROGRESIONES_LIBRO.items()):
             niv_act = int(st.session_state.progresiones_local.get(patron, 3))
@@ -1230,28 +2000,50 @@ with tab_entreno:
                     args=(patron,)
                 )
 
-        molestias = st.text_input(
-            "Molestia o foco hoy",
-            placeholder="Ej: Hombro cargado, foco en dominadas y core..."
-        )
+        st.markdown("##### ⚡ Generador Personalizado con IA")
+        c1, c2 = st.columns(2)
+        with c1:
+            tipo_sesion = st.selectbox(
+                "Formato",
+                [
+                    "Fuerza Full Body",
+                    "Empuje (Flexiones + Vertical) + Core",
+                    "Tirón (Dominadas) + Sentadillas",
+                    "Circuito Metabólico (06_Completo)",
+                    "Tabata / HIIT Express",
+                    "Movilidad y Handstand"
+                ]
+            )
+            duracion = st.slider("Tiempo (min)", 10, 60, 30, step=5)
+        with c2:
+            material = st.multiselect(
+                "Material disponible",
+                ["Solo suelo", "Barra dominadas", "Sillas / Mesa", "Balón / Rueda", "Bandas"],
+                default=["Solo suelo", "Barra dominadas"]
+            )
+            foco_extra = st.text_input("Nota o foco extra", placeholder="Ej: Quiero hacer dominadas en formato EMOM...")
 
-        b_ia, b_rap = st.columns([1.4, 1.0])
+        b_ia, b_fb = st.columns([1.4, 1.0])
         with b_ia:
-            lanzar_ia = st.button("⚡ Generar con IA", type="primary", use_container_width=True)
-        with b_rap:
-            lanzar_rapida = st.button("🚀 Full Body Directo", use_container_width=True)
+            lanzar_ia = st.button("⚡ Generar Rutina a Medida con IA", type="primary", use_container_width=True)
+        with b_fb:
+            lanzar_fb = st.button("🚀 Full Body Directo", use_container_width=True)
 
-        if lanzar_rapida:
-            st.session_state.rutina_actual = crear_rutina_rapida_fullbody()
+        if lanzar_fb:
+            st.session_state.rutina_actual = construir_rutina_directa(
+                "fullbody",
+                sueno=st.session_state.checkin_sueno,
+                articulaciones=st.session_state.checkin_molestias
+            )
             st.session_state.checklist_series = {}
             st.session_state.reps_reales = {}
+            st.session_state.idx_guiado = 0
             st.rerun()
 
         if lanzar_ia:
-            df_hist = cargar_historial()
             ultimos_str = "Sin entrenos previos."
-            if not df_hist.empty:
-                ultimos = df_hist.tail(5)
+            if not df_hist_global.empty:
+                ultimos = df_hist_global.tail(5)
                 ultimos_str = "\n".join([
                     f"- {r.get('Fecha', '')}: {r.get('Titulo', '')} (RPE {r.get('RPE', '')}) -> {r.get('Ejercicios_Resumen', '')}"
                     for _, r in ultimos.iterrows()
@@ -1261,6 +2053,7 @@ with tab_entreno:
                 f"- {p}: Nivel {n}/5 ({PROGRESIONES_LIBRO[p][n-1]['nombre']} -> {PROGRESIONES_LIBRO[p][n-1]['foto']})"
                 for p, n in st.session_state.progresiones_local.items()
             ])
+            mol_str = ", ".join(st.session_state.checkin_molestias) if st.session_state.checkin_molestias else "Ninguna"
 
             prompt_rutina = f"""
 Diseña una sesión siguiendo "Desencadenado: tu cuerpo es tu gimnasio" (Marcos Vázquez).
@@ -1268,13 +2061,17 @@ Diseña una sesión siguiendo "Desencadenado: tu cuerpo es tu gimnasio" (Marcos 
 NIVELES DEL ATLETA (escala oficial N1-N5 del libro):
 {niveles_str}
 
+CHECK-IN DE HOY (IMPORTANTE - AUTO-REGULA LA CARGA):
+- Sueño / Recuperación: {st.session_state.checkin_sueno} (si es "Justo", reduce 25% volumen y sube descansos +30s)
+- Molestias articulares a proteger: {mol_str}
+
 ÚLTIMOS ENTRENOS:
 {ultimos_str}
 
-HOY:
-- Formato: {tipo_sesion} | Tiempo: {duracion} min | Energía: {energia}
+PARÁMETROS:
+- Formato: {tipo_sesion} | Tiempo: {duracion} min
 - Material: {', '.join(material) if material else 'Solo suelo'}
-- Molestias / foco: {molestias if molestias else 'Ninguna'}
+- Foco extra: {foco_extra if foco_extra else 'Ninguno'}
 
 FOTOS DISPONIBLES (elige el nombre EXACTO para "foto_archivo"):
 [{LISTA_FOTOS_TXT}]
@@ -1301,7 +2098,7 @@ Devuelve ÚNICAMENTE un JSON válido con esta estructura:
 }}
 Incluye entre 4 y 6 ejercicios ajustados a {duracion} min.
 """
-            with st.spinner("Diseñando tu rutina..."):
+            with st.spinner("Diseñando tu rutina auto-regulada..."):
                 try:
                     resp = modelo.generate_content(prompt_rutina)
                     match = re.search(r"\{.*\}", resp.text, re.DOTALL)
@@ -1312,39 +2109,61 @@ Incluye entre 4 y 6 ejercicios ajustados a {duracion} min.
                         st.session_state.rutina_actual = rutina_json
                         st.session_state.checklist_series = {}
                         st.session_state.reps_reales = {}
+                        st.session_state.idx_guiado = 0
                         st.rerun()
                     else:
                         st.error("Formato inesperado de la IA. Inténtalo de nuevo.")
                 except Exception as e:
                     st.error(f"Error al generar la rutina: {e}")
 
+    # 5) Cronómetro guiado por voz
     renderizar_cronometro_nativo()
 
+    # 6) Workout Player / Tarjetas de rutina
     if st.session_state.rutina_actual:
         st.markdown("---")
         renderizar_tarjetas_rutina()
     else:
-        st.info("👆 Elige tu nivel arriba y pulsa **⚡ Generar con IA** o **🚀 Full Body Directo** para cargar tus tarjetas con fotos y checklist.")
+        st.info(f"👆 Pulsa **▶ Empezar Día {dia_act}** arriba para arrancar tu sesión del plan en 1 toque, o **🛟 Rescate 7 min** si hoy vas justo de tiempo.")
 
 # ==============================================================================
-# PESTAÑA 2: PROGRESIONES OFICIALES (N1-N5 SINCRONIZADAS) Y ESTADÍSTICAS
+# PESTAÑA 2: PROGRESO ESTILO BETTERME (KPIS + CALENDARIO 28D + RADAR + HISTORIAL)
 # ==============================================================================
 with tab_progreso:
-    df_hist = cargar_historial()
+    niveles_vals = list(st.session_state.progresiones_local.values())
+    nivel_medio = sum(niveles_vals) / len(niveles_vals)
+    pct_reto = int(round((len(plan_actual["Dias_Completados"]) / dur_total_plan) * 100))
 
-    entrenos_semana = 0
-    if not df_hist.empty and "Fecha" in df_hist.columns:
-        hace_7 = (date.today() - timedelta(days=6)).isoformat()
-        fechas_str = df_hist["Fecha"].astype(str).str.slice(0, 10)
-        entrenos_semana = int((fechas_str >= hace_7).sum())
+    st.markdown(
+        f"""
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">🔥 Racha Semanal</div>
+            <div class="kpi-val">{racha_sem_global} sem</div>
+            <div class="kpi-sub">Esta semana: {entrenos_7d_global} / {meta_plan}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">🎯 Reto Actual</div>
+            <div class="kpi-val">{pct_reto}%</div>
+            <div class="kpi-sub">Día {dia_act} de {dur_total_plan}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">🏆 Nivel Global</div>
+            <div class="kpi-val">N{nivel_medio:.1f}</div>
+            <div class="kpi-sub">Escala N1–N5</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">💪 Sesiones</div>
+            <div class="kpi-val">{len(df_hist_global)}</div>
+            <div class="kpi-sub">{int(pd.to_numeric(df_hist_global['Duracion_min'], errors='coerce').fillna(0).sum()) if not df_hist_global.empty else 0} min totales</div>
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
 
-    k1, k2, k3, k4 = st.columns(4)
-    k1.metric("Últimos 7 días", f"{entrenos_semana} / 3")
-    k2.metric("Sesiones totales", len(df_hist))
-    min_tot = int(pd.to_numeric(df_hist["Duracion_min"], errors="coerce").fillna(0).sum()) if not df_hist.empty else 0
-    k3.metric("Minutos", f"{min_tot} min")
-    ser_tot = int(pd.to_numeric(df_hist["Series_Totales"], errors="coerce").fillna(0).sum()) if not df_hist.empty else 0
-    k4.metric("Series totales", ser_tot)
+    st.markdown("#### 🗓️ Calendario de Consistencia (Últimos 28 días)")
+    renderizar_calendario_28_dias(fechas_map_global)
 
     st.markdown("---")
     col_niveles, col_radar = st.columns([1.3, 1.0])
@@ -1410,9 +2229,9 @@ with tab_progreso:
                     st.caption(f"{patron}: falta `{item['foto']}`")
 
     st.markdown("---")
-    st.markdown("#### 📊 Historial")
-    if not df_hist.empty:
-        df_plot = df_hist.copy()
+    st.markdown("#### 📊 Historial de Entrenamientos")
+    if not df_hist_global.empty:
+        df_plot = df_hist_global.copy()
         df_plot["Fecha_corta"] = df_plot["Fecha"].astype(str).str.slice(0, 10)
         df_plot["Series_Totales"] = pd.to_numeric(df_plot["Series_Totales"], errors="coerce").fillna(0)
         fig_bar = px.bar(
@@ -1420,17 +2239,17 @@ with tab_progreso:
             x="Fecha_corta",
             y="Series_Totales",
             color="Tipo_Sesion",
-            title="Series por sesión",
+            title="Series completadas por sesión",
             template="plotly_dark"
         )
         fig_bar.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#161B22", height=280)
         st.plotly_chart(fig_bar, use_container_width=True)
-        st.dataframe(df_hist.iloc[::-1], use_container_width=True, hide_index=True)
+        st.dataframe(df_hist_global.iloc[::-1], use_container_width=True, hide_index=True)
 
-        csv_backup = df_hist.to_csv(index=False).encode("utf-8")
+        csv_backup = df_hist_global.to_csv(index=False).encode("utf-8")
         st.download_button("⬇️ Descargar CSV", csv_backup, "historial_desencadenado.csv", "text/csv")
     else:
-        st.info("Guarda tu primera sesión en la pestaña **🏋️ Hoy** para ver tus gráficas aquí.")
+        st.info("Guarda tu primera sesión en la pestaña **🏋️ Hoy** para empezar a llenar tu calendario de 28 días.")
 
 # ==============================================================================
 # PESTAÑA 3: GALERÍA VISUAL POR CATEGORÍAS DEL LIBRO
@@ -1477,11 +2296,11 @@ with tab_galeria:
         st.warning("No se encontraron imágenes (`.jpg`, `.png`, `.zip`) en tu repositorio de GitHub.")
 
 # ==============================================================================
-# PESTAÑA 4: COACH IA CONECTADO AL HISTORIAL, PROGRESIONES Y FOTOS
+# PESTAÑA 4: COACH IA CONECTADO AL PLAN, HISTORIAL, PROGRESIONES Y FOTOS
 # ==============================================================================
 with tab_coach:
     st.subheader("🤖 Coach IA Desencadenado")
-    st.caption("Conoce tus niveles N1–N5, tus últimos entrenos y tus fotos del libro.")
+    st.caption("Conoce tu plan activo, tus niveles N1–N5, tu check-in de hoy, tus últimos entrenos y tus fotos del libro.")
 
     for msg in st.session_state.chat_desencadenado:
         with st.chat_message(msg["rol"]):
@@ -1492,7 +2311,7 @@ with tab_coach:
                     with cols_f[i_f % 2]:
                         st.image(r_f, caption=os.path.basename(r_f), use_container_width=True)
 
-    pregunta = st.chat_input("Ej: ¿Cómo paso de 01_Flexion_N3_Clasica a N4 o Flexión Diamante?")
+    pregunta = st.chat_input("Ej: ¿Cómo adapto mis dominadas si hoy me molestan los hombros?")
     if pregunta:
         st.session_state.chat_desencadenado.append({"rol": "user", "texto": pregunta})
         with st.chat_message("user"):
@@ -1504,15 +2323,19 @@ with tab_coach:
                     f"{p}: N{n}/5 ({PROGRESIONES_LIBRO[p][n-1]['nombre']})"
                     for p, n in st.session_state.progresiones_local.items()
                 ])
-                df_h = cargar_historial()
                 hist_ctx = "Sin sesiones previas."
-                if not df_h.empty:
+                if not df_hist_global.empty:
                     hist_ctx = "; ".join([
                         f"{r.get('Fecha','')}: {r.get('Titulo','')} (RPE {r.get('RPE','')})"
-                        for _, r in df_h.tail(4).iterrows()
+                        for _, r in df_hist_global.tail(4).iterrows()
                     ])
+                mol_ctx = ", ".join(st.session_state.checkin_molestias) if st.session_state.checkin_molestias else "Ninguna"
 
-                contexto_vivo = f"[DATOS REALES — Niveles: {niveles_ctx} | Últimos entrenos: {hist_ctx}]\n\nPregunta: {pregunta}"
+                contexto_vivo = (
+                    f"[DATOS REALES — Plan: {plan_actual['Plan_Nombre']} (Día {dia_act}/{dur_total_plan}) | "
+                    f"Check-in hoy: {st.session_state.checkin_sueno}, Molestias: {mol_ctx} | "
+                    f"Niveles: {niveles_ctx} | Últimos entrenos: {hist_ctx}]\n\nPregunta: {pregunta}"
+                )
                 historial_api = [
                     {"role": "user" if m["rol"] == "user" else "model", "parts": [m["texto"]]}
                     for m in st.session_state.chat_desencadenado[:-1]
